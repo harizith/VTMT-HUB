@@ -1096,6 +1096,8 @@ export default function TeacherSubjectAllocation({
         body: JSON.stringify({
           allocations: excelExtractedData,
           writeStrategy: excelWriteStrategy,
+          academicYear: selectedCourseYear,
+          semType: selectedSemType,
           classRooms,
         }),
       }).then((r) => r.json());
@@ -2844,6 +2846,30 @@ export default function TeacherSubjectAllocation({
                     border: "1px solid var(--border-subtle)",
                   }}
                 >
+                  <span style={{ fontSize: "0.8rem", color: "var(--text-muted)", fontWeight: "600" }}>
+                    SEMESTER & ACADEMIC YEAR
+                  </span>
+                  <div style={{ marginTop: "0.5rem", display: "flex", gap: "0.5rem", marginBottom: "0.75rem" }}>
+                    <select
+                      value={selectedSemType}
+                      onChange={(e) => setSelectedSemType(e.target.value as "ODD" | "EVEN")}
+                      className="premium-input"
+                      style={{ flex: 1, padding: "0.4rem 0.6rem", fontSize: "0.85rem", fontWeight: "700" }}
+                    >
+                      <option value="ODD">Odd Sem</option>
+                      <option value="EVEN">Even Sem</option>
+                    </select>
+                    <select
+                      value={selectedCourseYear}
+                      onChange={(e) => setSelectedCourseYear(e.target.value)}
+                      className="premium-input"
+                      style={{ flex: 1, padding: "0.4rem 0.6rem", fontSize: "0.85rem", fontWeight: "700" }}
+                    >
+                      {Array.from(new Set(["2026-2027", "2027-2028", ...dbAcademicYears])).sort().map((ay) => (
+                        <option key={ay} value={ay}>{ay}</option>
+                      ))}
+                    </select>
+                  </div>
                   <span style={{ fontSize: "0.8rem", color: "var(--text-muted)", fontWeight: "600" }}>
                     WRITE STRATEGY
                   </span>
