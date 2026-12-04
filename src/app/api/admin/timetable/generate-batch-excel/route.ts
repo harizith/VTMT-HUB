@@ -77,11 +77,15 @@ export async function POST(request: Request) {
     const contentType = request.headers.get('content-type') || '';
     let allocations: ExtractedAllocationRow[] = [];
     let writeStrategy: 'replace' | 'append' = 'replace';
+    let classRooms: Record<string, string> = {};
 
     if (contentType.includes('application/json')) {
       const body = await request.json();
       allocations = body.allocations || [];
       if (body.writeStrategy === 'append') writeStrategy = 'append';
+      if (body.classRooms && typeof body.classRooms === 'object') {
+        classRooms = body.classRooms;
+      }
     } else {
       const formData = await request.formData();
       const file = formData.get('file') as File | null;
@@ -481,7 +485,7 @@ export async function POST(request: Request) {
               subjectCode: chosen.subjectCode,
               subjectName: chosen.subjectName,
               facultyName: chosen.facultyName,
-              roomNo: chosen.roomNo || 'LH-201',
+              roomNo: classRooms[classId] || chosen.roomNo || 'LH-201',
               vmsNo: chosen.vmsNo || resolveVmsString(chosen.facultyName),
               semType: chosen.semType || (chosen.semester ? (chosen.semester % 2 !== 0 ? 'ODD' : 'EVEN') : 'ODD'),
               category: 'theory',
