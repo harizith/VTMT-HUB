@@ -42,64 +42,22 @@ export default function AdminTimetableExcelUpload({ onUploadSuccess }: { onUploa
   const [showFormatGuide, setShowFormatGuide] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Sample data template definition
-  const SAMPLE_ROWS = [
-    {
-      "Class ID": "II-CSE-A",
-      "Day Order": "I",
-      "Period": 1,
-      "Sem (Odd/Even)": "Odd",
-      "Subject Code": "CS3351",
-      "Subject Name": "Digital Principles & System Design",
-      "Subject Category": "sub1",
-      "Faculty Name": "Dr. R. Saravanan",
-      "MTS No": "1944",
-      "Room No": "LH-201",
-      "Time Range": "08:05 - 08:55"
-    },
-    {
-      "Class ID": "II-CSE-A",
-      "Day Order": "I",
-      "Period": 2,
-      "Sem (Odd/Even)": "Odd",
-      "Subject Code": "CS3352",
-      "Subject Name": "Foundations of Data Science",
-      "Subject Category": "sub2",
-      "Faculty Name": "Ms. V. Vijayashanthi",
-      "MTS No": "17433",
-      "Room No": "LH-201",
-      "Time Range": "08:55 - 09:45"
-    },
-    {
-      "Class ID": "II-CSE-A",
-      "Day Order": "I",
-      "Period": 3,
-      "Sem (Odd/Even)": "Odd",
-      "Subject Code": "CS3391",
-      "Subject Name": "Object Oriented Programming",
-      "Subject Category": "lab1",
-      "Faculty Name": "Mr. N. Insozhan",
-      "MTS No": "1069",
-      "Room No": "LH-201",
-      "Time Range": "10:00 - 10:50"
-    },
-    {
-      "Class ID": "IV-CSE-B",
-      "Day Order": "II",
-      "Period": 1,
-      "Sem (Odd/Even)": "Odd",
-      "Subject Code": "CS3701",
-      "Subject Name": "Cloud Computing & DevOps",
-      "Subject Category": "pe",
-      "Faculty Name": "Dr. E. Mercy Beulah",
-      "MTS No": "2103",
-      "Room No": "N-203",
-      "Time Range": "08:05 - 08:55"
-    }
+  const TEMPLATE_HEADERS = [
+    "Class ID",
+    "Day Order",
+    "Period",
+    "Sem (Odd/Even)",
+    "Subject Code",
+    "Subject Name",
+    "Subject Category",
+    "Faculty Name",
+    "MTS No",
+    "Room No",
+    "Time Range"
   ];
 
   const handleDownloadTemplate = (format: "xlsx" | "csv") => {
-    const ws = XLSX.utils.json_to_sheet(SAMPLE_ROWS);
+    const ws = XLSX.utils.aoa_to_sheet([TEMPLATE_HEADERS]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Timetable_Template");
     if (format === "xlsx") {

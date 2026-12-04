@@ -84,12 +84,19 @@ export async function GET(request: Request) {
       return Array.from(new Set(matched.map((m) => m.classId).filter(Boolean)));
     };
 
-    const s1 = user.facultyProfile?.subject1 || "";
-    const s2 = user.facultyProfile?.subject2 || "";
-    const l1 = user.facultyProfile?.lab1 || "";
-    const l2 = user.facultyProfile?.lab2 || "";
-    const a1 = user.facultyProfile?.additional1 || "";
-    const a2 = user.facultyProfile?.additional2 || "";
+    const s1Classes = getClassesForSubject(user.facultyProfile?.subject1);
+    const s2Classes = getClassesForSubject(user.facultyProfile?.subject2);
+    const l1Classes = getClassesForSubject(user.facultyProfile?.lab1);
+    const l2Classes = getClassesForSubject(user.facultyProfile?.lab2);
+    const a1Classes = getClassesForSubject(user.facultyProfile?.additional1);
+    const a2Classes = getClassesForSubject(user.facultyProfile?.additional2);
+
+    const s1 = s1Classes.length > 0 ? (user.facultyProfile?.subject1 || "") : "";
+    const s2 = s2Classes.length > 0 ? (user.facultyProfile?.subject2 || "") : "";
+    const l1 = l1Classes.length > 0 ? (user.facultyProfile?.lab1 || "") : "";
+    const l2 = l2Classes.length > 0 ? (user.facultyProfile?.lab2 || "") : "";
+    const a1 = a1Classes.length > 0 ? (user.facultyProfile?.additional1 || "") : "";
+    const a2 = a2Classes.length > 0 ? (user.facultyProfile?.additional2 || "") : "";
 
     // Also get all distinct classes the teacher handles overall
     const allAssignedClasses = Array.from(new Set(timetableEntries.map((e) => e.classId).filter(Boolean)));

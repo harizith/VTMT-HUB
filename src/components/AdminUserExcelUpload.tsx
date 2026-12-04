@@ -246,15 +246,14 @@ export default function AdminUserExcelUpload({ onUploadSuccess }: { onUploadSucc
   const currentModeConfig = MODE_COLUMNS[selectedMode];
 
   const handleDownloadTemplate = (format: "xlsx" | "csv") => {
-    const ws = XLSX.utils.json_to_sheet(currentModeConfig.sampleRows);
+    const headers = currentModeConfig.sampleRows.length > 0
+      ? Object.keys(currentModeConfig.sampleRows[0])
+      : currentModeConfig.columnsGuide.map((c) => c.col);
+    const ws = XLSX.utils.aoa_to_sheet([headers]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, `${selectedMode}_Template`);
     const fileName = `${selectedMode}_Onboarding_Template.${format}`;
-    if (format === "xlsx") {
-      XLSX.writeFile(wb, fileName);
-    } else {
-      XLSX.writeFile(wb, fileName);
-    }
+    XLSX.writeFile(wb, fileName);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {

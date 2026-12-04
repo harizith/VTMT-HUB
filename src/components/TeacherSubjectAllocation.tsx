@@ -73,6 +73,19 @@ export default function TeacherSubjectAllocation({
   const [selectedDept, setSelectedDept] = useState<string>("CSE");
   const [selectedYear, setSelectedYear] = useState<string>("II");
   const [selectedSemType, setSelectedSemType] = useState<"ODD" | "EVEN">("ODD");
+  const [selectedCourseYear, setSelectedCourseYear] = useState<string>("2026-27");
+  const [dbAcademicYears, setDbAcademicYears] = useState<string[]>([]);
+
+  useEffect(() => {
+    fetch("/api/admin/timetable?list=options")
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.success && res.options?.academicYears?.length > 0) {
+          setDbAcademicYears(res.options.academicYears);
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [selectedSection, setSelectedSection] = useState<string>("A");
   const [highlightedCourseCode, setHighlightedCourseCode] = useState<string | null>(null);
 
@@ -754,7 +767,7 @@ export default function TeacherSubjectAllocation({
         const worksheet = workbook.Sheets[firstSheetName];
         const rawAoa: any[][] = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
 
-        // Find header row (looks for "Faculty Name" or "Theory" or "Subject Allotted" or "MTS" or "Subject Code" or "Sec A" or "Semester")
+        // Find header row (looks for "Faculty Name", "MTS", "Subcode", "CSE A", "Sec A", "Sem", "Semester", etc.)
         let headerRowIndex = -1;
         for (let i = 0; i < Math.min(rawAoa.length, 15); i++) {
           const rowStr = rawAoa[i].map((c) => String(c).toLowerCase()).join(" ");
@@ -764,8 +777,11 @@ export default function TeacherSubjectAllocation({
             rowStr.includes("subject allotted") ||
             rowStr.includes("mts") ||
             rowStr.includes("subject code") ||
+            rowStr.includes("subcode") ||
+            rowStr.includes("cse a") ||
             rowStr.includes("sec a") ||
-            rowStr.includes("semester")
+            rowStr.includes("semester") ||
+            (rowStr.includes("sem") && rowStr.includes("subject"))
           ) {
             headerRowIndex = i;
             break;
@@ -776,22 +792,23 @@ export default function TeacherSubjectAllocation({
         const headers = rawAoa[headerRowIndex].map((h) => String(h).trim().toLowerCase());
         const findCol = (...candidates: string[]) => {
           for (const cand of candidates) {
-            const idx = headers.findIndex((h) => h.includes(cand.toLowerCase()));
+            const idx = headers.findIndex((h) => h === cand.toLowerCase() || h.includes(cand.toLowerCase()));
             if (idx !== -1) return idx;
           }
           return -1;
         };
 
-        // Section Matrix Columns: DEPT | SEMESTER | SUBJECT CODE | SUBJECT NAME | SEC A | SEC B | SEC C
+        // Section Matrix Columns: SEM | SUBCODE | SUBJECT | CSE A | CSE B | CSE C | CSE D
         const deptCol = findCol("dept", "department", "branch");
-        const semCol = findCol("semester", "sem");
-        const subCodeCol = findCol("subject code", "sub code", "code");
-        const subNameCol = findCol("subject name", "sub name", "course name", "name");
-        const secACol = findCol("sec a", "section a", "seca");
-        const secBCol = findCol("sec b", "section b", "secb");
-        const secCCol = findCol("sec c", "section c", "secc");
+        const semCol = findCol("sem", "semester");
+        const subCodeCol = findCol("subcode", "subject code", "sub code", "code");
+        const subNameCol = findCol("subject", "subject name", "sub name", "course name", "name");
+        const secACol = findCol("cse a", "sec a", "section a", "seca");
+        const secBCol = findCol("cse b", "sec b", "section b", "secb");
+        const secCCol = findCol("cse c", "sec c", "section c", "secc");
+        const secDCol = findCol("cse d", "sec d", "section d", "secd");
 
-        const isSectionMatrix = subCodeCol !== -1 && (secACol !== -1 || secBCol !== -1 || secCCol !== -1);
+        const isSectionMatrix = subCodeCol !== -1 && (secACol !== -1 || secBCol !== -1 || secCCol !== -1 || secDCol !== -1);
 
         const inferClassFromSem = (sem: number, sec: string, dept: string = "CSE") => {
           const d = dept || "CSE";
@@ -859,6 +876,7 @@ export default function TeacherSubjectAllocation({
               { sec: "A", col: secACol },
               { sec: "B", col: secBCol },
               { sec: "C", col: secCCol },
+              { sec: "D", col: secDCol },
             ];
 
             sectionFacultyPairs.forEach(({ sec, col }) => {
@@ -1274,15 +1292,27 @@ export default function TeacherSubjectAllocation({
                 <BookOpen size={13} style={{ display: "inline", verticalAlign: "middle", marginRight: "4px" }} />
                 SEMESTER
               </label>
-              <select
-                value={selectedSemType}
-                onChange={(e) => setSelectedSemType(e.target.value as "ODD" | "EVEN")}
-                className="premium-input"
-                style={{ width: "100%", fontSize: "0.85rem", fontWeight: "600", color: selectedSemType === "ODD" ? "var(--royal-blue)" : "#10b981" }}
-              >
-                <option value="ODD">Odd Sem (Sem {selectedYear === "I" ? 1 : selectedYear === "II" ? 3 : selectedYear === "III" ? 5 : 7})</option>
-                <option value="EVEN">Even Sem (Sem {selectedYear === "I" ? 2 : selectedYear === "II" ? 4 : selectedYear === "III" ? 6 : 8})</option>
-              </select>
+              <div style={{ display: "flex", gap: "0.4rem" }}>
+                <select
+                  value={selectedSemType}
+                  onChange={(e) => setSelectedSemType(e.target.value as "ODD" | "EVEN")}
+                  className="premium-input"
+                  style={{ flex: 1, fontSize: "0.85rem", fontWeight: "600", color: selectedSemType === "ODD" ? "var(--royal-blue)" : "#10b981" }}
+                >
+                  <option value="ODD">Odd Sem (Sem {selectedYear === "I" ? 1 : selectedYear === "II" ? 3 : selectedYear === "III" ? 5 : 7})</option>
+                  <option value="EVEN">Even Sem (Sem {selectedYear === "I" ? 2 : selectedYear === "II" ? 4 : selectedYear === "III" ? 6 : 8})</option>
+                </select>
+                <select
+                  value={selectedCourseYear}
+                  onChange={(e) => setSelectedCourseYear(e.target.value)}
+                  className="premium-input"
+                  style={{ width: "105px", fontSize: "0.85rem", fontWeight: "600" }}
+                >
+                  {Array.from(new Set(["2026-27", "2027-28", ...dbAcademicYears])).sort().map((ay) => (
+                    <option key={ay} value={ay}>{ay}</option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div>
@@ -1299,6 +1329,7 @@ export default function TeacherSubjectAllocation({
                 <option value="A">Section A</option>
                 <option value="B">Section B</option>
                 <option value="C">Section C</option>
+                <option value="D">Section D</option>
               </select>
             </div>
 
@@ -2434,7 +2465,7 @@ export default function TeacherSubjectAllocation({
                 Institution-Wide Faculty-Subject Allocation Spreadsheet
               </h3>
               <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted)", maxWidth: "650px" }}>
-                Download the standardized Excel template with format: <strong style={{ color: "var(--sky-blue)", fontFamily: "monospace" }}>SEMESTER | SUBJECT CODE | SUBJECT NAME | SEC A | SEC B | SEC C</strong>. Once filled, upload it below to generate conflict-free schedules across all sections automatically.
+                Download the standardized Excel template with format: <strong style={{ color: "var(--sky-blue)", fontFamily: "monospace" }}>SEM | SUBCODE | SUBJECT | CSE A | CSE B | CSE C | CSE D</strong>. Once filled, upload it below to generate conflict-free schedules across all sections automatically.
               </p>
             </div>
 
@@ -2781,7 +2812,33 @@ export default function TeacherSubjectAllocation({
                             {row.facultyName}
                           </td>
                           <td style={{ padding: "0.55rem 0.85rem", color: "var(--text-muted)", fontFamily: "monospace" }}>
-                            {row.vmsNo || "-"}
+                            {!row.needsManualMts && row.vmsNo ? (
+                              row.vmsNo
+                            ) : (
+                              <input
+                                type="text"
+                                placeholder="Enter MTS No"
+                                value={row.vmsNo || ""}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setExcelExtractedData((prev) =>
+                                    prev.map((item) =>
+                                      item.facultyName === row.facultyName || item.key === row.key
+                                        ? { ...item, vmsNo: val, needsManualMts: true }
+                                        : item
+                                    )
+                                  );
+                                }}
+                                className="premium-input"
+                                style={{
+                                  width: "110px",
+                                  padding: "0.2rem 0.45rem",
+                                  fontSize: "0.78rem",
+                                  border: "1px solid rgba(245, 158, 11, 0.5)",
+                                  backgroundColor: "rgba(245, 158, 11, 0.08)",
+                                }}
+                              />
+                            )}
                           </td>
                           <td style={{ padding: "0.55rem 0.85rem", color: "var(--sky-blue)", fontWeight: "700", fontFamily: "monospace" }}>
                             {row.subjectCode}

@@ -11,143 +11,32 @@ export async function GET(request: Request) {
 
     const wb = XLSX.utils.book_new();
 
-    if (format === 'section_matrix') {
-      // 1. Template: SEMESTER | SUBJECT CODE | SUBJECT NAME | SEC A | SEC B | SEC C
-      const headers = ['SEMESTER', 'SUBJECT CODE', 'SUBJECT NAME', 'SEC A', 'SEC B', 'SEC C'];
-
-      // Sample rows matching Vel Tech Multi Tech CSE curriculum
-      const sampleRows = [
-        {
-          SEMESTER: 3,
-          'SUBJECT CODE': '231CS321',
-          'SUBJECT NAME': 'Data Structures',
-          'SEC A': 'Dr. E Mercy Beulah',
-          'SEC B': 'Mrs A Vinothini',
-          'SEC C': 'Mrs D Parkavi',
-        },
-        {
-          SEMESTER: 3,
-          'SUBJECT CODE': '231CS322',
-          'SUBJECT NAME': 'Digital Principles and Computer Organization',
-          'SEC A': 'Mr P Sathishkumar',
-          'SEC B': 'Mrs R Kokila priya',
-          'SEC C': 'Mr P Sathishkumar',
-        },
-        {
-          SEMESTER: 3,
-          'SUBJECT CODE': '231CS323',
-          'SUBJECT NAME': 'Object Oriented Programming',
-          'SEC A': 'Dr V Nehru',
-          'SEC B': 'Mrs.Harini',
-          'SEC C': 'Ms.Sandhya Sri',
-        },
-        {
-          SEMESTER: 3,
-          'SUBJECT CODE': '231CS324',
-          'SUBJECT NAME': 'Operating Systems',
-          'SEC A': 'Mr C Pandi',
-          'SEC B': 'Mrs J Bebitha',
-          'SEC C': 'Ms.Alfia',
-        },
-        {
-          SEMESTER: 3,
-          'SUBJECT CODE': '231CS325',
-          'SUBJECT NAME': 'Software Engineering',
-          'SEC A': 'Mrs D Parkavi',
-          'SEC B': 'Mrs V Divya',
-          'SEC C': 'Ms.Yerrukkamma',
-        },
-        {
-          SEMESTER: 3,
-          'SUBJECT CODE': '231CS32A',
-          'SUBJECT NAME': 'Data Structures and Algorithms Laboratory',
-          'SEC A': 'Dr. E Mercy Beulah',
-          'SEC B': 'Mrs V Lavanya',
-          'SEC C': 'Mrs K Dhanalakshmi',
-        },
-        {
-          SEMESTER: 3,
-          'SUBJECT CODE': '231CS32B',
-          'SUBJECT NAME': 'Object Oriented Programming Laboratory',
-          'SEC A': 'Dr V Nehru',
-          'SEC B': 'Mrs.Harini',
-          'SEC C': 'Ms.Sandhya Sri',
-        },
-        {
-          SEMESTER: 3,
-          'SUBJECT CODE': '231CS32C',
-          'SUBJECT NAME': 'Operating Systems Laboratory',
-          'SEC A': 'Dr.R.Vijay',
-          'SEC B': 'Mrs J Bebitha',
-          'SEC C': 'Ms.Alfia',
-        },
-        {
-          SEMESTER: 5,
-          'SUBJECT CODE': '231CS521',
-          'SUBJECT NAME': 'Compiler Design',
-          'SEC A': 'Mrs V Vijayashanthi',
-          'SEC B': 'Mrs V Divya',
-          'SEC C': 'Ms.Chandra',
-        },
-        {
-          SEMESTER: 5,
-          'SUBJECT CODE': '231CS522',
-          'SUBJECT NAME': 'Embedded Systems and IoT',
-          'SEC A': 'Dr. R Saravanan, Ph.D',
-          'SEC B': 'Dr V Nehru',
-          'SEC C': 'Mrs M.Aswin Rani',
-        },
-        {
-          SEMESTER: 5,
-          'SUBJECT CODE': '231IT521',
-          'SUBJECT NAME': 'Artificial Intelligence and Machine Learning',
-          'SEC A': 'Dr. Muthu Kannan, Ph.D',
-          'SEC B': 'Mrs.Harini',
-          'SEC C': 'Mrs R Kokila priya',
-        },
-        {
-          SEMESTER: 5,
-          'SUBJECT CODE': '231CS52A',
-          'SUBJECT NAME': 'Compiler Design Laboratory',
-          'SEC A': 'Mrs V Vijayashanthi',
-          'SEC B': 'Mrs V Divya',
-          'SEC C': 'Ms.Chandra',
-        },
-        {
-          SEMESTER: 5,
-          'SUBJECT CODE': '231CS52B',
-          'SUBJECT NAME': 'Embedded Systems and IoT Laboratory',
-          'SEC A': 'Dr. R Saravanan, Ph.D',
-          'SEC B': 'Dr V Nehru',
-          'SEC C': 'Mrs M.Aswin Rani',
-        },
-        {
-          SEMESTER: 7,
-          'SUBJECT CODE': '231CB721',
-          'SUBJECT NAME': 'Software Project Management',
-          'SEC A': 'Dr. M Victor Jose, Ph.D',
-          'SEC B': 'Dr. E Mercy Beulah',
-          'SEC C': 'Mrs.Geetha',
-        },
-        {
-          SEMESTER: 7,
-          'SUBJECT CODE': '231HS701',
-          'SUBJECT NAME': 'Professional Ethics and Human Values',
-          'SEC A': 'Dr.M.Buvana, Ph.D',
-          'SEC B': 'Mrs M.Aswin Rani',
-          'SEC C': 'Mrs J Bebitha',
-        },
+    if (format === 'workload') {
+      const headers = ['FACULTY NAME', 'MTS NO', 'SUBJECT CODE', 'SUBJECT NAME', 'SEMESTER', 'SECTION', 'HOURS/WEEK'];
+      const ws = XLSX.utils.aoa_to_sheet([headers]);
+      ws['!cols'] = [
+        { wch: 28 },
+        { wch: 14 },
+        { wch: 18 },
+        { wch: 42 },
+        { wch: 12 },
+        { wch: 12 },
+        { wch: 14 },
       ];
-
-      const ws = XLSX.utils.json_to_sheet(sampleRows, { header: headers });
+      XLSX.utils.book_append_sheet(wb, ws, 'Workload_Allocation');
+    } else {
+      // Template: SEM | SUBCODE | SUBJECT | CSE A | CSE B | CSE C | CSE D (headers only, 0 records)
+      const headers = ['SEM', 'SUBCODE', 'SUBJECT', 'CSE A', 'CSE B', 'CSE C', 'CSE D'];
+      const ws = XLSX.utils.aoa_to_sheet([headers]);
 
       ws['!cols'] = [
-        { wch: 12 }, // SEMESTER
-        { wch: 18 }, // SUBJECT CODE
-        { wch: 42 }, // SUBJECT NAME
-        { wch: 28 }, // SEC A
-        { wch: 28 }, // SEC B
-        { wch: 28 }, // SEC C
+        { wch: 10 }, // SEM
+        { wch: 18 }, // SUBCODE
+        { wch: 42 }, // SUBJECT
+        { wch: 28 }, // CSE A
+        { wch: 28 }, // CSE B
+        { wch: 28 }, // CSE C
+        { wch: 28 }, // CSE D
       ];
 
       XLSX.utils.book_append_sheet(wb, ws, 'Section_Allocation');

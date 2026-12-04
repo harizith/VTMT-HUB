@@ -455,9 +455,7 @@ export async function parseTimetableDocBuffer(
     requestedType === "master" ||
     (requestedType === "auto" && !hasFacultyHeaders && hasClassHeaders);
 
-  // ==========================================
-  // MODE 1: MULTI-FACULTY INDIVIDUAL PACKETS
-  // ==========================================
+  // Mode 1: Multi-faculty individual packets
   if (!isMasterMode && hasFacultyHeaders) {
     const facultyIndices: number[] = [];
     for (let i = 0; i < tableMatches.length; i++) {
@@ -664,9 +662,7 @@ export async function parseTimetableDocBuffer(
     };
   }
 
-  // ==========================================
-  // MODE 2: MASTER CLASS TIMETABLE TABLES
-  // ==========================================
+  // Mode 2: Master class timetable tables
   for (let tIdx = 0; tIdx < tableMatches.length; tIdx++) {
     const tableHtml = tableMatches[tIdx];
     const { grid, periodCols, dayRows } = parseHtmlTableMatrix(tableHtml);

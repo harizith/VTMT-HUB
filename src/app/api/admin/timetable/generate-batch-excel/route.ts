@@ -525,6 +525,39 @@ export async function POST(request: Request) {
       skipDuplicates: true,
     });
 
+    // 5b. Ensure any missing courses from the Excel batch are added to the Course Catalog
+    try {
+      const uniqueSubjects = new Map<string, { code: string; name: string; semester: number; departmentCode: string }>();
+      for (const a of allocations) {
+        if (a.subjectCode && a.subjectCode.trim()) {
+          const code = a.subjectCode.trim().toUpperCase();
+          if (!uniqueSubjects.has(code)) {
+            uniqueSubjects.set(code, {
+              code,
+              name: (a.subjectName || code).trim(),
+              semester: Number(a.semester) || 3,
+              departmentCode: (a.department || "CSE").trim().toUpperCase(),
+            });
+          }
+        }
+      }
+      for (const subj of uniqueSubjects.values()) {
+        await prisma.subject.upsert({
+          where: { code: subj.code },
+          update: {},
+          create: {
+            code: subj.code,
+            name: subj.name,
+            semester: subj.semester,
+            departmentCode: subj.departmentCode,
+            credits: 3,
+          },
+        });
+      }
+    } catch (subjErr) {
+      console.warn("Failed to sync missing courses to Course Catalog:", subjErr);
+    }
+
     // 6. Update Faculty Profiles
     try {
       const allFacultyProfiles = await prisma.facultyProfile.findMany({

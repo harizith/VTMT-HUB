@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, useEffect } from "react";
 import {
   FileText,
   CheckCircle2,
@@ -91,7 +91,19 @@ export default function AdminTimetablePdfUpload({ onUploadSuccess }: { onUploadS
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [importMode, setImportMode] = useState<"append" | "replace">("replace");
-  const [academicYear, setAcademicYear] = useState("2026-2027");
+  const [academicYear, setAcademicYear] = useState("2026-27");
+  const [dbAcademicYears, setDbAcademicYears] = useState<string[]>([]);
+
+  useEffect(() => {
+    fetch("/api/admin/timetable?list=options")
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.success && res.options?.academicYears?.length > 0) {
+          setDbAcademicYears(res.options.academicYears);
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [semType, setSemType] = useState<"ODD" | "EVEN">("ODD");
   const [showGuide, setShowGuide] = useState(true);
 
@@ -617,9 +629,9 @@ export default function AdminTimetablePdfUpload({ onUploadSuccess }: { onUploadS
                   fontWeight: "600",
                 }}
               >
-                <option value="2026-2027">2026-2027</option>
-                <option value="2025-2026">2025-2026</option>
-                <option value="2024-2025">2024-2025</option>
+                {Array.from(new Set(["2026-27", "2027-28", ...dbAcademicYears])).sort().map((ay) => (
+                  <option key={ay} value={ay}>{ay}</option>
+                ))}
               </select>
             </div>
 

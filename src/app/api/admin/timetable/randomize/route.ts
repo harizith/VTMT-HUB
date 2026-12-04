@@ -333,10 +333,7 @@ export async function POST(request: Request) {
       };
     };
 
-    // =========================================================================
-    // PRIORITY 1: Sports (2 Continuous Periods, e.g. Day V, Periods 7 & 8)
-    // Declared across all sections of the dept and year, non-merging with other years
-    // =========================================================================
+    // Priority 1: Sports (2 continuous periods, e.g. Day V, Periods 7 & 8) across all sections of the dept and year
     if (sportsConfig?.enabled !== false) {
       const sportsDay = sportsConfig?.dayOrder || 'V';
       const [sp1, sp2] = sportsConfig?.periods && sportsConfig.periods.length === 2
@@ -368,10 +365,7 @@ export async function POST(request: Request) {
       }
     }
 
-    // =========================================================================
-    // PRIORITY 2: Electives (EP) Continuous Slot (e.g. Day IV, Periods 5 & 6)
-    // Synchronized according to user input
-    // =========================================================================
+    // Priority 2: Electives (EP) continuous slot (e.g. Day IV, Periods 5 & 6)
     if (electiveConfig?.enabled === true) {
       const epDay = electiveConfig?.dayOrder || 'IV';
       const [ep1, ep2] = electiveConfig?.periods && electiveConfig.periods.length === 2
@@ -405,9 +399,7 @@ export async function POST(request: Request) {
       }
     }
 
-    // =========================================================================
-    // PRIORITY 3: Library (1 Period per week)
-    // =========================================================================
+    // Priority 3: Library (1 period per week)
     if (libraryConfig?.enabled !== false) {
       const libDay = libraryConfig?.dayOrder || 'III';
       const libPeriod = libraryConfig?.period || 6;
@@ -425,10 +417,7 @@ export async function POST(request: Request) {
       }
     }
 
-    // =========================================================================
-    // PRIORITY 4: Labs (2-Period Continuous Blocks, e.g. Pairs 1-2, 3-4, 5-6, 7-8)
-    // Allows selecting exact lab subject (e.g. DS Lab, OOP Lab, OS Lab)
-    // =========================================================================
+    // Priority 4: Labs (2-period continuous blocks, e.g. 1-2, 3-4, 5-6, 7-8)
     const labSubjects = subjectPool.filter((s) => s.isLab);
     const labPairs = [
       [1, 2],
@@ -528,12 +517,8 @@ export async function POST(request: Request) {
       }
     }
 
-    // =========================================================================
-    // PRIORITY 5: Theory Subjects (1 period each default, or 2 continuous block + remaining)
-    // Rule: If periodsPerWeek is e.g. 4 and isContinuous is true:
-    // Split into 1 two-period continuous block on 1 day, and remaining 2 periods on other separate days.
-    // Ensure strict teacher schedule clash check against other classes!
-    // =========================================================================
+    // Priority 5: Theory subjects (1 period each by default, or a 2-period continuous block + remaining)
+    // If periodsPerWeek is 4 and isContinuous is true, split into one 2-period block and 2 separate periods.
     const theorySubjects = subjectPool.filter((s) => !s.isLab);
 
     // Track weekly count and days for each subject

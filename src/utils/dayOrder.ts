@@ -1,5 +1,5 @@
 import prisma from "@/lib/prisma";
-import { DayOrderInfo } from "@/types/academic";
+import { DayOrderInfo } from "@/academic";
 
 export async function getDayOrderInfo(): Promise<DayOrderInfo> {
   let baseDateStr = '2026-09-13T00:00:00';
