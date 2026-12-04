@@ -920,8 +920,6 @@ export default function TeacherSubjectAllocation({
                   facRaw === "-" ||
                   facRaw === "—" ||
                   /^\*+$/.test(facRaw) ||
-                  /^\d+$/.test(facRaw) ||
-                  facLower === "nil" ||
                   facLower === "n/a" ||
                   facLower === "na";
                 if (!isPlaceholder) {
@@ -977,10 +975,11 @@ export default function TeacherSubjectAllocation({
                     })
                     .filter(Boolean);
 
+                  const isNilOrNumeric = facLower === "nil" || /^\d+$/.test(facRaw);
                   extracted.push({
                     key: `sec-${r}-${sec}-${subjectCode}`,
                     facultyName: cleanFacultyNames || facRaw,
-                    vmsNo: matchedVms.length > 0 ? matchedVms.join(" / ") : "",
+                    vmsNo: matchedVms.length > 0 ? matchedVms.join(" / ") : isNilOrNumeric ? "????" : "",
                     department: rawDept || "CSE",
                     subjectCode,
                     subjectName,
