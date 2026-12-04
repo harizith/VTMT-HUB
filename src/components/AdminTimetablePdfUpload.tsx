@@ -91,7 +91,7 @@ export default function AdminTimetablePdfUpload({ onUploadSuccess }: { onUploadS
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [importMode, setImportMode] = useState<"append" | "replace">("replace");
-  const [academicYear, setAcademicYear] = useState("2026-27");
+  const [academicYear, setAcademicYear] = useState("2026-2027");
   const [dbAcademicYears, setDbAcademicYears] = useState<string[]>([]);
 
   useEffect(() => {
@@ -629,7 +629,7 @@ export default function AdminTimetablePdfUpload({ onUploadSuccess }: { onUploadS
                   fontWeight: "600",
                 }}
               >
-                {Array.from(new Set(["2026-27", "2027-28", ...dbAcademicYears])).sort().map((ay) => (
+                {Array.from(new Set(["2026-2027", "2027-2028", ...dbAcademicYears])).sort().map((ay) => (
                   <option key={ay} value={ay}>{ay}</option>
                 ))}
               </select>

@@ -120,6 +120,8 @@ export async function POST(request: Request) {
       sportsConfig,
       libraryConfig,
       electiveConfig,
+      pptConfig,
+      classRoomNo,
       labConfig,
     } = body;
 
@@ -361,6 +363,38 @@ export async function POST(request: Request) {
           roomNo: sportsRoom,
           vmsNo: 'PD-01',
           category: 'sports',
+        });
+      }
+    }
+
+    // Priority 4: PPT (Training) (2 continuous periods)
+    if (pptConfig?.enabled === true) {
+      const pptDay = pptConfig?.dayOrder || 'IV';
+      const [pp1, pp2] = pptConfig?.periods && pptConfig.periods.length === 2
+        ? pptConfig.periods
+        : [5, 6];
+
+      const pptRoom = pptConfig?.roomNo || classRoomNo || 'SEMINAR-HALL';
+      const pptFaculty = pptConfig?.facultyName || 'Placement & Training';
+
+      if (isSlotFree(pptDay, pp1)) {
+        assignSlot(pptDay, pp1, {
+          code: 'PPT-01',
+          name: 'PPT (Training)',
+          facultyName: pptFaculty,
+          roomNo: pptRoom,
+          vmsNo: 'PPT-01',
+          category: 'ppt',
+        });
+      }
+      if (isSlotFree(pptDay, pp2)) {
+        assignSlot(pptDay, pp2, {
+          code: 'PPT-01',
+          name: 'PPT (Training)',
+          facultyName: pptFaculty,
+          roomNo: pptRoom,
+          vmsNo: 'PPT-01',
+          category: 'ppt',
         });
       }
     }

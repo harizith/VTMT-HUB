@@ -1030,9 +1030,19 @@ button, input, select, textarea {
 @media (min-width: 768px) {
   .admin-sidebar,
   .student-sidebar {
-    position: sticky;
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100vh;
     transform: translateX(0);
-    z-index: 10;
+    z-index: 40;
+  }
+
+  .admin-sidebar ~ main,
+  .student-sidebar ~ main,
+  .admin-main,
+  .student-main {
+    margin-left: 272px;
   }
 
   .admin-sidebar-overlay {

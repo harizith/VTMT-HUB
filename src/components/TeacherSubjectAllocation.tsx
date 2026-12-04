@@ -73,7 +73,7 @@ export default function TeacherSubjectAllocation({
   const [selectedDept, setSelectedDept] = useState<string>("CSE");
   const [selectedYear, setSelectedYear] = useState<string>("II");
   const [selectedSemType, setSelectedSemType] = useState<"ODD" | "EVEN">("ODD");
-  const [selectedCourseYear, setSelectedCourseYear] = useState<string>("2026-27");
+  const [selectedCourseYear, setSelectedCourseYear] = useState<string>("2026-2027");
   const [dbAcademicYears, setDbAcademicYears] = useState<string[]>([]);
 
   useEffect(() => {
@@ -132,6 +132,22 @@ export default function TeacherSubjectAllocation({
     period: 6,
     roomNo: "CENTRAL-LIB",
   });
+
+  const [pptConfig, setPptConfig] = useState<{
+    enabled: boolean;
+    dayOrder: string;
+    periods: [number, number];
+    roomNo: string;
+    facultyName: string;
+  }>({
+    enabled: false,
+    dayOrder: "IV",
+    periods: [5, 6],
+    roomNo: "SEMINAR-HALL",
+    facultyName: "Placement & Training",
+  });
+
+  const [classRooms, setClassRooms] = useState<Record<string, string>>({});
 
   const [electiveConfig, setElectiveConfig] = useState<{
     enabled: boolean;
@@ -712,6 +728,8 @@ export default function TeacherSubjectAllocation({
           subjectRules: payloadRules,
           sportsConfig,
           libraryConfig,
+          pptConfig,
+          classRoomNo: classRooms[computedClassId] || "",
           electiveConfig: {
             ...electiveConfig,
             facultyName: combinedElectiveFaculty,
@@ -1308,7 +1326,7 @@ export default function TeacherSubjectAllocation({
                   className="premium-input"
                   style={{ width: "105px", fontSize: "0.85rem", fontWeight: "600" }}
                 >
-                  {Array.from(new Set(["2026-27", "2027-28", ...dbAcademicYears])).sort().map((ay) => (
+                  {Array.from(new Set(["2026-2027", "2027-2028", ...dbAcademicYears])).sort().map((ay) => (
                     <option key={ay} value={ay}>{ay}</option>
                   ))}
                 </select>
@@ -1372,7 +1390,7 @@ export default function TeacherSubjectAllocation({
                 ⚡ Priority Slots Allocation Engine
               </span>
               <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                (1. Sports 2-P • 2. Electives • 3. Library • Labs & Theory in Table Below)
+                (1. Sports 2-P • 2. Electives • 3. Library • 4. PPT (Training) • Labs & Theory in Table Below)
               </span>
             </div>
             <span style={{ fontSize: "0.75rem", padding: "0.15rem 0.5rem", borderRadius: "6px", backgroundColor: "rgba(16, 185, 129, 0.15)", color: "#10b981", fontWeight: "600" }}>
@@ -1582,8 +1600,93 @@ export default function TeacherSubjectAllocation({
                 </div>
               </div>
             </div>
+
+            {/* 4. PPT (Training) Priority */}
+            <div style={{ padding: "0.85rem", borderRadius: "10px", backgroundColor: "var(--bg-card)", border: "1px solid var(--border-subtle)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
+                <label style={{ fontSize: "0.8rem", fontWeight: "700", color: "#34d399", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                  <input
+                    type="checkbox"
+                    checked={pptConfig.enabled}
+                    onChange={(e) => setPptConfig({ ...pptConfig, enabled: e.target.checked })}
+                    style={{ accentColor: "#34d399", cursor: "pointer" }}
+                  />
+                  4. PPT (Training) (2 Continuous Periods)
+                </label>
+                <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>Placement & Training</span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
+                <div>
+                  <span style={{ fontSize: "0.7rem", color: "var(--text-muted)", display: "block" }}>Day Order</span>
+                  <select
+                    disabled={!pptConfig.enabled}
+                    value={pptConfig.dayOrder}
+                    onChange={(e) => setPptConfig({ ...pptConfig, dayOrder: e.target.value })}
+                    className="premium-input"
+                    style={{ width: "100%", fontSize: "0.75rem", padding: "0.35rem" }}
+                  >
+                    {["I", "II", "III", "IV", "V"].map((d) => (
+                      <option key={d} value={d}>Day Order {d}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <span style={{ fontSize: "0.7rem", color: "var(--text-muted)", display: "block" }}>Time Slot</span>
+                  <select
+                    disabled={!pptConfig.enabled}
+                    value={`${pptConfig.periods[0]}-${pptConfig.periods[1]}`}
+                    onChange={(e) => {
+                      const [p1, p2] = e.target.value.split("-").map(Number);
+                      setPptConfig({ ...pptConfig, periods: [p1, p2] });
+                    }}
+                    className="premium-input"
+                    style={{ width: "100%", fontSize: "0.75rem", padding: "0.35rem" }}
+                  >
+                    <option value="7-8">Periods 7 & 8 (Last 2 Periods)</option>
+                    <option value="5-6">Periods 5 & 6 (Afternoon Block)</option>
+                    <option value="3-4">Periods 3 & 4 (Mid-Day Block)</option>
+                    <option value="1-2">Periods 1 & 2 (Morning Block)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
+      </div>
+
+      {/* Class Room No (Per Year-Dept-Sec) */}
+      <div
+        className="premium-card"
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "0.75rem",
+          padding: "0.85rem 1.25rem",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+          <span style={{ fontSize: "0.82rem", fontWeight: "700", color: "var(--text-primary)" }}>
+            Class Room No ({computedClassId}):
+          </span>
+          <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+            Assigned to all theory periods for this student class
+          </span>
+        </div>
+        <input
+          type="text"
+          placeholder="e.g. LH-201"
+          value={classRooms[computedClassId] || ""}
+          onChange={(e) =>
+            setClassRooms((prev) => ({
+              ...prev,
+              [computedClassId]: e.target.value,
+            }))
+          }
+          className="premium-input"
+          style={{ width: "180px", fontSize: "0.8rem", padding: "0.4rem 0.65rem" }}
+        />
       </div>
 
       {/* Action / Randomize Summary Bar */}

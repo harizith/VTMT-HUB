@@ -147,7 +147,7 @@ export default function AdminPage() {
   const [selectedDept, setSelectedDept] = useState("CSE");
   const [selectedYear, setSelectedYear] = useState("II");
   const [selectedSection, setSelectedSection] = useState("A");
-  const [selectedAcademicYear, setSelectedAcademicYear] = useState("2026-27");
+  const [selectedAcademicYear, setSelectedAcademicYear] = useState("2026-2027");
   const [selectedSemType, setSelectedSemType] = useState<"ODD" | "EVEN">("ODD");
   const [dbAcademicYears, setDbAcademicYears] = useState<string[]>([]);
   const [dbSemTypes, setDbSemTypes] = useState<string[]>([]);
@@ -181,7 +181,7 @@ export default function AdminPage() {
   const [timetableHistoryVersions, setTimetableHistoryVersions] = useState<any[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [selectedHistoryVersion, setSelectedHistoryVersion] = useState<any | null>(null);
-  const [historyAcademicYear, setHistoryAcademicYear] = useState("2026-27");
+  const [historyAcademicYear, setHistoryAcademicYear] = useState("2026-2027");
   const [historySemester, setHistorySemester] = useState<number>(3);
   const [historyChangeReason, setHistoryChangeReason] = useState("Next Year / Semester Transition");
 
@@ -1942,7 +1942,7 @@ export default function AdminPage() {
                       <div style={{ flex: 1, minWidth: "135px" }}>
                         <label style={{ display: "block", fontSize: "0.75rem", color: "var(--text-muted)", marginBottom: "0.3rem" }}>Academic Year</label>
                         <select value={selectedAcademicYear} onChange={(e) => setSelectedAcademicYear(e.target.value)} className="premium-input" style={{ width: "100%" }}>
-                          {Array.from(new Set(["2026-27", "2027-28", ...dbAcademicYears])).sort().map((ay) => (
+                          {Array.from(new Set(["2026-2027", "2027-2028", ...dbAcademicYears])).sort().map((ay) => (
                             <option key={ay} value={ay}>{ay}</option>
                           ))}
                         </select>
@@ -3557,7 +3557,7 @@ export default function AdminPage() {
                   style={{ width: "100%", fontSize: "0.82rem", padding: "0.45rem" }}
                 >
                   <option value="ALL">All Academic Years</option>
-                  {Array.from(new Set(["2026-27", "2027-28", ...dbAcademicYears])).sort().map((ay) => (
+                  {Array.from(new Set(["2026-2027", "2027-2028", ...dbAcademicYears])).sort().map((ay) => (
                     <option key={ay} value={ay}>{ay}</option>
                   ))}
                 </select>
