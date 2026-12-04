@@ -1064,6 +1064,7 @@ export default function TeacherSubjectAllocation({
         body: JSON.stringify({
           allocations: excelExtractedData,
           writeStrategy: excelWriteStrategy,
+          classRooms,
         }),
       }).then((r) => r.json());
 
@@ -1652,41 +1653,6 @@ export default function TeacherSubjectAllocation({
             </div>
           </div>
         </div>
-      </div>
-
-      {/* Class Room No (Per Year-Dept-Sec) */}
-      <div
-        className="premium-card"
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: "0.75rem",
-          padding: "0.85rem 1.25rem",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-          <span style={{ fontSize: "0.82rem", fontWeight: "700", color: "var(--text-primary)" }}>
-            Class Room No ({computedClassId}):
-          </span>
-          <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-            Assigned to all theory periods for this student class
-          </span>
-        </div>
-        <input
-          type="text"
-          placeholder="e.g. LH-201"
-          value={classRooms[computedClassId] || ""}
-          onChange={(e) =>
-            setClassRooms((prev) => ({
-              ...prev,
-              [computedClassId]: e.target.value,
-            }))
-          }
-          className="premium-input"
-          style={{ width: "180px", fontSize: "0.8rem", padding: "0.4rem 0.65rem" }}
-        />
       </div>
 
       {/* Action / Randomize Summary Bar */}
@@ -2736,6 +2702,39 @@ export default function TeacherSubjectAllocation({
           {/* Extracted Details & Overview Cards */}
           {excelExtractedData.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+              {/* Per-Class Room No from Extracted Excel */}
+              <div
+                style={{
+                  padding: "0.9rem 1rem",
+                  borderRadius: "10px",
+                  backgroundColor: "var(--bg-card)",
+                  border: "1px solid var(--border-subtle)",
+                }}
+              >
+                <div style={{ fontSize: "0.8rem", fontWeight: "700", color: "var(--text-primary)", marginBottom: "0.6rem" }}>
+                  Class Room No (Extracted Classes from Excel)
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: "0.65rem" }}>
+                  {Array.from(new Set(excelExtractedData.map((r) => r.classId))).sort().map((cid) => (
+                    <div key={cid} style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                      <span style={{ fontSize: "0.72rem", fontWeight: "600", color: "var(--text-muted)" }}>{cid}</span>
+                      <input
+                        type="text"
+                        placeholder="e.g. LH-201"
+                        value={classRooms[cid] || ""}
+                        onChange={(e) =>
+                          setClassRooms((prev) => ({
+                            ...prev,
+                            [cid]: e.target.value,
+                          }))
+                        }
+                        className="premium-input"
+                        style={{ fontSize: "0.78rem", padding: "0.35rem 0.55rem" }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
               <div
                 style={{
                   display: "grid",
