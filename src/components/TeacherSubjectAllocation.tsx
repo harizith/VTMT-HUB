@@ -871,13 +871,27 @@ export default function TeacherSubjectAllocation({
         const detectedClasses = new Set<string>();
 
         if (isSectionMatrix) {
-          // Parse "DEPT | SEMESTER | SUBJECT CODE | SUBJECT NAME | SEC A | SEC B | SEC C"
+          // Parse "DEPT | SEMESTER | SUBJECT CODE | SUBJECT NAME | SEC A | SEC B | SEC C | SEC D"
+          const parseSemValue = (val: any): number | null => {
+            const s = String(val ?? "").trim().toUpperCase();
+            if (!s) return null;
+            const romanMap: Record<string, number> = {
+              I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8,
+            };
+            if (romanMap[s]) return romanMap[s];
+            const num = parseInt(s, 10);
+            return !isNaN(num) && num >= 1 && num <= 8 ? num : null;
+          };
+
+          let lastSem = 3;
           for (let r = headerRowIndex + 1; r < rawAoa.length; r++) {
             const row = rawAoa[r];
             if (!row || row.length === 0) continue;
 
             const rawDept = deptCol !== -1 && row[deptCol] ? String(row[deptCol]).trim().toUpperCase() : "CSE";
-            const rawSem = semCol !== -1 ? parseInt(String(row[semCol]).trim()) || 3 : 3;
+            const parsedSem = semCol !== -1 ? parseSemValue(row[semCol]) : null;
+            if (parsedSem !== null) lastSem = parsedSem;
+            const rawSem = lastSem;
             const subjectCode = subCodeCol !== -1 ? String(row[subCodeCol]).trim() : "";
             const subjectName = subNameCol !== -1 ? String(row[subNameCol]).trim() : subjectCode;
 
@@ -900,7 +914,17 @@ export default function TeacherSubjectAllocation({
             sectionFacultyPairs.forEach(({ sec, col }) => {
               if (col !== -1 && row[col]) {
                 const facRaw = String(row[col]).trim();
-                if (facRaw && facRaw !== "-" && facRaw !== "—" && facRaw.toLowerCase() !== "nil") {
+                const facLower = facRaw.toLowerCase();
+                const isPlaceholder =
+                  !facRaw ||
+                  facRaw === "-" ||
+                  facRaw === "—" ||
+                  /^\*+$/.test(facRaw) ||
+                  /^\d+$/.test(facRaw) ||
+                  facLower === "nil" ||
+                  facLower === "n/a" ||
+                  facLower === "na";
+                if (!isPlaceholder) {
                   const targetClass = inferClassFromSem(rawSem, sec, rawDept);
                   detectedClasses.add(targetClass);
 
