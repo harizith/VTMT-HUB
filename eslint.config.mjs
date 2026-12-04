@@ -13,15 +13,15 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "scripts/**",
+    ".agents/**",
   ]),
   {
     rules: {
-      "@typescript-eslint/no-explicit-any": "off",
+      "@typescript-eslint/no-explicit-any": "warn",
       "@typescript-eslint/no-unused-vars": "warn",
       "prefer-const": "warn",
       "@typescript-eslint/ban-ts-comment": "warn",
       "@next/next/no-location-assign-relative-destination": "warn",
-      "react-hooks/set-state-in-effect": "warn",
       "react/no-unescaped-entities": "off",
     },
   },

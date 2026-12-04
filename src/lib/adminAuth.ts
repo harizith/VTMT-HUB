@@ -7,7 +7,7 @@ export async function requireAdmin() {
     return { ok: false as const, status: 401, error: "Not authenticated" };
   }
 
-  if ((session.user as any).role !== "ADMIN") {
+  if (session.user.role !== "ADMIN") {
     return { ok: false as const, status: 403, error: "Administrator access required" };
   }
 

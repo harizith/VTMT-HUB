@@ -884,6 +884,7 @@ export default function TeacherSubjectAllocation({
           };
 
           let lastSem = 3;
+          let lastPeCode = "";
           for (let r = headerRowIndex + 1; r < rawAoa.length; r++) {
             const row = rawAoa[r];
             if (!row || row.length === 0) continue;
@@ -892,8 +893,16 @@ export default function TeacherSubjectAllocation({
             const parsedSem = semCol !== -1 ? parseSemValue(row[semCol]) : null;
             if (parsedSem !== null) lastSem = parsedSem;
             const rawSem = lastSem;
-            const subjectCode = subCodeCol !== -1 ? String(row[subCodeCol]).trim() : "";
+            let subjectCode = subCodeCol !== -1 ? String(row[subCodeCol]).trim() : "";
             const subjectName = subNameCol !== -1 ? String(row[subNameCol]).trim() : subjectCode;
+
+            if (/^(PE|VERTICAL)/i.test(subjectCode)) {
+              lastPeCode = subjectCode;
+            } else if (subjectCode) {
+              lastPeCode = "";
+            } else if (lastPeCode && subjectName) {
+              subjectCode = lastPeCode;
+            }
 
             if (!subjectCode && !subjectName) continue;
 

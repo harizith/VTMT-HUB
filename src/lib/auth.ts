@@ -46,39 +46,7 @@ export const authOptions: NextAuthOptions = {
         const rawInputEmail = credentials.email.toLowerCase().trim();
         const inputPassword = credentials.password.trim();
         const lowerPass = inputPassword.toLowerCase();
-
-        // 1. Normalize aliases for direct lookup
-        let inputEmail = rawInputEmail;
-        if (
-          rawInputEmail === "admin" ||
-          rawInputEmail === "administrator" ||
-          rawInputEmail.startsWith("admin@") ||
-          rawInputEmail.startsWith("admin.") ||
-          rawInputEmail === "adm-secret-01" ||
-          rawInputEmail === "adm-secret-02"
-        ) {
-          inputEmail = "admin@vtmt.org";
-        } else if (
-          rawInputEmail === "hod" ||
-          rawInputEmail === "head" ||
-          rawInputEmail.startsWith("hod@") ||
-          rawInputEmail.startsWith("hod.") ||
-          rawInputEmail.includes("saravanan") ||
-          rawInputEmail === "hod-cse-01" ||
-          rawInputEmail === "mts1944"
-        ) {
-          inputEmail = "hod@vtmt.org";
-        } else if (
-          rawInputEmail === "teacher" ||
-          rawInputEmail === "faculty" ||
-          rawInputEmail.startsWith("teacher@") ||
-          rawInputEmail.startsWith("faculty@") ||
-          rawInputEmail === "emp-cse-001"
-        ) {
-          inputEmail = "teacher@vtmt.org";
-        } else if (rawInputEmail === "student" || rawInputEmail.startsWith("student@")) {
-          inputEmail = "student@vtmt.org";
-        }
+        const inputEmail = rawInputEmail;
 
         // 2. Check quick in-memory TTL verification cache
         const cached = verifiedUserCache.get(inputEmail) || verifiedUserCache.get(rawInputEmail);
