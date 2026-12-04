@@ -2931,7 +2931,7 @@ export default function TeacherSubjectAllocation({
                       </tr>
                     </thead>
                     <tbody>
-                      {excelExtractedData.slice(0, 50).map((row) => (
+                      {excelExtractedData.map((row) => (
                         <tr key={row.key} style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.05)" }}>
                           <td style={{ padding: "0.55rem 0.85rem", fontWeight: "600", color: "var(--text-main)" }}>
                             {row.facultyName}
