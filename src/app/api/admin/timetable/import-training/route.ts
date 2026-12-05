@@ -42,43 +42,62 @@ export async function POST(request: Request) {
       );
     }
 
-    let createdCount = 0;
+    const entriesToCreate: Array<{
+      classId: string;
+      dayOrder: string;
+      period: number;
+      academicYear: string;
+      semType: string;
+      subjectCode: string;
+      subjectName: string;
+      facultyName: string;
+      vmsNo: string;
+      roomNo: string;
+      timeRange: string;
+      category: string;
+    }> = [];
 
     for (const slot of slots) {
       const { classId, dayOrder, periods, trainers, roomNo } = slot;
       if (!classId || !dayOrder || !Array.isArray(periods) || periods.length === 0) continue;
 
       for (const period of periods) {
-        // Remove any existing entry at this exact class/day/period/year/semType
-        await prisma.timetableEntry.deleteMany({
-          where: {
-            classId,
-            dayOrder,
-            period,
-            academicYear,
-            semType,
-          },
+        entriesToCreate.push({
+          classId,
+          dayOrder,
+          period,
+          academicYear,
+          semType,
+          subjectCode: 'PPT-01',
+          subjectName: 'PPT (Training)',
+          facultyName: trainers || 'Placement & Training',
+          vmsNo: 'PPT-01',
+          roomNo: roomNo || 'TRAINING-HALL',
+          timeRange: DEFAULT_TIME_RANGES[period] || '',
+          category: 'ppt',
         });
-
-        await prisma.timetableEntry.create({
-          data: {
-            classId,
-            dayOrder,
-            period,
-            academicYear,
-            semType,
-            subjectCode: 'PPT-01',
-            subjectName: 'PPT (Training)',
-            facultyName: trainers || 'Placement & Training',
-            vmsNo: 'PPT-01',
-            roomNo: roomNo || 'TRAINING-HALL',
-            timeRange: DEFAULT_TIME_RANGES[period] || '',
-            category: 'ppt',
-          },
-        });
-        createdCount++;
       }
     }
+
+    if (entriesToCreate.length > 0) {
+      await prisma.timetableEntry.deleteMany({
+        where: {
+          academicYear,
+          semType,
+          OR: entriesToCreate.map((e) => ({
+            classId: e.classId,
+            dayOrder: e.dayOrder,
+            period: e.period,
+          })),
+        },
+      });
+
+      await prisma.timetableEntry.createMany({
+        data: entriesToCreate,
+      });
+    }
+
+    const createdCount = entriesToCreate.length;
 
     return NextResponse.json({
       success: true,
