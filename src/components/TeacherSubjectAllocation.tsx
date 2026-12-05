@@ -196,8 +196,19 @@ export default function TeacherSubjectAllocation({
       const rows: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
 
       // 1. Extract Trainer Legend (e.g., V1 -> Ms. Ooviya, T1 -> Mr. Kaushik)
+      //    and Batch Legend (e.g., Batch 1 | CSE(A,B,C) | Q1, Q2, T1)
       const trainerMap: Record<string, string> = {};
+      const batchLegend: Record<string, { depts: string; trainers: string }> = {};
       for (const row of rows) {
+        const first = String(row[0] ?? "").trim();
+        const batchMatch = first.match(/^Batch\s*(\d+)$/i);
+        if (batchMatch) {
+          const bKey = `BATCH ${batchMatch[1]}`;
+          batchLegend[bKey] = {
+            depts: String(row[1] ?? "").trim(),
+            trainers: String(row[2] ?? "").trim(),
+          };
+        }
         for (let c = 0; c < row.length - 1; c++) {
           const code = String(row[c] ?? "").trim().toUpperCase();
           const name = String(row[c + 1] ?? "").trim();
@@ -252,13 +263,30 @@ export default function TeacherSubjectAllocation({
         return Array.from(classes);
       };
 
+      const yopToYearRoman = (yop: number): string => {
+        const parts = selectedCourseYear.split("-").map(Number);
+        const endYear = parts.length === 2 && !isNaN(parts[1]) ? parts[1] : 2027;
+        const yearNum = Math.max(1, Math.min(4, 4 - (yop - endYear)));
+        return ["I", "II", "III", "IV"][yearNum - 1] || "III";
+      };
+
       let currentYear = "III";
       let colPeriods: Record<number, number[]> = {};
 
       for (const row of rows) {
         const rowStr = row.map((c) => String(c ?? "")).join(" ").toUpperCase();
-        if (rowStr.includes("2028 YOP") || rowStr.includes("III/VI")) currentYear = "III";
-        else if (rowStr.includes("2029 YOP") || rowStr.includes("II/IV")) currentYear = "II";
+        const yopMatch = rowStr.match(/(20\d{2})\s*YOP/);
+        if (yopMatch) {
+          currentYear = yopToYearRoman(Number(yopMatch[1]));
+        } else if (rowStr.includes("III/VI") || rowStr.includes("III/V")) {
+          currentYear = "III";
+        } else if (rowStr.includes("II/IV") || rowStr.includes("II/III")) {
+          currentYear = "II";
+        } else if (rowStr.includes("IV/VIII") || rowStr.includes("IV/VII")) {
+          currentYear = "IV";
+        } else if (rowStr.includes("I/II") || rowStr.includes("I/I")) {
+          currentYear = "I";
+        }
 
         // Detect time header row
         const hasTime = row.some((c) => /8:00|10:00|12:20|2:00/.test(String(c ?? "")));
@@ -285,11 +313,15 @@ export default function TeacherSubjectAllocation({
 
           const lines = cellVal.split(/[\r\n]+/).map((l) => l.trim()).filter(Boolean);
           const batchLine = lines[0] || cellVal;
-          const trainerLine = lines.slice(1).join(", ");
+          const bMatch = batchLine.match(/Batch\s*(\d+)/i);
+          const legendEntry = bMatch ? batchLegend[`BATCH ${bMatch[1]}`] : undefined;
+
+          const deptsSource = legendEntry?.depts || cellVal;
+          const trainerLine = legendEntry?.trainers || lines.slice(1).join(", ");
           const trainerCodes = trainerLine.split(/[,\s]+/).map((t) => t.trim().toUpperCase()).filter((t) => /^[VQT]\d+$/.test(t));
           const resolvedTrainers = trainerCodes.map((code) => trainerMap[code] ? `${trainerMap[code]} (${code})` : code).join(", ") || trainerLine || "Placement & Training";
 
-          const targetClasses = expandBatchClasses(cellVal, currentYear);
+          const targetClasses = expandBatchClasses(deptsSource, currentYear);
           for (const cid of targetClasses) {
             parsed.push({
               classId: cid,
