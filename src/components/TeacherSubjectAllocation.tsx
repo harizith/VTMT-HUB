@@ -212,7 +212,7 @@ export default function TeacherSubjectAllocation({
         for (let c = 0; c < row.length - 1; c++) {
           const code = String(row[c] ?? "").trim().toUpperCase();
           const name = String(row[c + 1] ?? "").trim();
-          if (/^[VQT]\d+$/i.test(code) && name && !/^[VQT]\d+$/i.test(name) && !/^\d+$/.test(name)) {
+          if (/^[A-Z]+\d+$/i.test(code) && name && !/^[A-Z]+\d+$/i.test(name) && !/^\d+$/.test(name)) {
             trainerMap[code] = name;
           }
         }
@@ -318,19 +318,21 @@ export default function TeacherSubjectAllocation({
 
           const deptsSource = legendEntry?.depts || cellVal;
           const trainerLine = legendEntry?.trainers || lines.slice(1).join(", ");
-          const trainerCodes = trainerLine.split(/[,\s]+/).map((t) => t.trim().toUpperCase()).filter((t) => /^[VQT]\d+$/.test(t));
-          const resolvedTrainers = trainerCodes.map((code) => trainerMap[code] ? `${trainerMap[code]} (${code})` : code).join(", ") || trainerLine || "Placement & Training";
+          const trainerCodes = trainerLine.split(/[,\s]+/).map((t) => t.trim().toUpperCase()).filter((t) => /^[A-Z]+\d+$/.test(t));
+          const resolvedList = trainerCodes.map((code) => (trainerMap[code] ? `${trainerMap[code]} (${code})` : code));
+          const resolvedAll = resolvedList.join(", ") || trainerLine || "Placement & Training";
 
           const targetClasses = expandBatchClasses(deptsSource, currentYear);
-          for (const cid of targetClasses) {
+          const pairOneToOne = targetClasses.length > 1 && resolvedList.length === targetClasses.length;
+          targetClasses.forEach((cid, idx) => {
             parsed.push({
               classId: cid,
               dayOrder,
               periods,
-              trainers: resolvedTrainers,
+              trainers: pairOneToOne ? resolvedList[idx] : resolvedAll,
               batchLabel: batchLine,
             });
-          }
+          });
         }
       }
 
