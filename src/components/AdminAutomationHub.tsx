@@ -136,6 +136,54 @@ export default function AdminAutomationHub() {
       {/* Grid of Automation Modules */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "1.5rem" }}>
         
+        {/* Module 0: System Default Academic Year & Semester */}
+        <div style={{
+          backgroundColor: "var(--bg-card)",
+          borderRadius: "18px",
+          padding: "1.75rem",
+          border: "1px solid var(--border-subtle)",
+          boxShadow: "0 2px 8px -2px rgba(0,0,0,0.05)",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          gap: "1rem",
+        }}>
+          <div>
+            <h3 style={{ fontSize: "1.1rem", fontWeight: "800", color: "var(--text-main)", margin: "0 0 0.5rem 0" }}>
+              System Default Academic Year & Semester
+            </h3>
+            <p style={{ fontSize: "0.84rem", color: "var(--text-muted)", margin: 0 }}>
+              Set the default Academic Year and Semester (ODD / EVEN) used across the system.
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: "0.65rem" }}>
+            <select
+              defaultValue={typeof window !== "undefined" ? localStorage.getItem("vtmt_default_academic_year") || "2026-2027" : "2026-2027"}
+              onChange={(e) => {
+                localStorage.setItem("vtmt_default_academic_year", e.target.value);
+                setActionMessage(`System default Academic Year updated to ${e.target.value}`);
+              }}
+              className="premium-input"
+              style={{ flex: 1, padding: "0.5rem 0.75rem", fontSize: "0.85rem", fontWeight: "700" }}
+            >
+              <option value="2026-2027">2026-2027</option>
+              <option value="2027-2028">2027-2028</option>
+            </select>
+            <select
+              defaultValue={typeof window !== "undefined" ? localStorage.getItem("vtmt_default_sem_type") || "EVEN" : "EVEN"}
+              onChange={(e) => {
+                localStorage.setItem("vtmt_default_sem_type", e.target.value);
+                setActionMessage(`System default Semester updated to ${e.target.value}`);
+              }}
+              className="premium-input"
+              style={{ flex: 1, padding: "0.5rem 0.75rem", fontSize: "0.85rem", fontWeight: "700" }}
+            >
+              <option value="ODD">Odd Sem</option>
+              <option value="EVEN">Even Sem</option>
+            </select>
+          </div>
+        </div>
+
         {/* Module 1: Timetable Clash & Room Conflict Detector */}
         <div style={{
           backgroundColor: "var(--bg-card)",
