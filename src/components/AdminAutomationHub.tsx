@@ -182,6 +182,30 @@ export default function AdminAutomationHub() {
               <option value="EVEN">Even Sem</option>
             </select>
           </div>
+          <button
+            type="button"
+            onClick={async () => {
+              setActionMessage("Syncing subject allocations against main timetable...");
+              try {
+                const res = await fetch("/api/admin/subjects/sync-allocations", { method: "POST" }).then((r) => r.json());
+                setActionMessage(res.message || res.error || "Sync complete.");
+              } catch (err: any) {
+                setActionMessage(err.message || "Failed to sync allocations.");
+              }
+            }}
+            className="premium-input"
+            style={{
+              padding: "0.55rem 0.9rem",
+              fontSize: "0.82rem",
+              fontWeight: "700",
+              cursor: "pointer",
+              backgroundColor: "var(--royal-blue)",
+              color: "#ffffff",
+              border: "none",
+            }}
+          >
+            Clean Stale Subject Allocations
+          </button>
         </div>
 
         {/* Module 1: Timetable Clash & Room Conflict Detector */}
