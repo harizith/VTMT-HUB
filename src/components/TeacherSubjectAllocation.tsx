@@ -312,6 +312,50 @@ export default function TeacherSubjectAllocation({
     }
   };
 
+  const handleDownloadTrainingTemplate = (withSample: boolean) => {
+    const aoa: any[][] = withSample
+      ? [
+          ["Department of Training and Placement", "", "", "", ""],
+          ["Even Semester - Time Table for Training (2028 YOP)", "", "", "", ""],
+          ["Academic Year: 2026-2027 | Year/Sem : III/VI", "", "", "", ""],
+          ["Day", "8:00–9:45 AM", "10:00–11:30 AM", "12:20–2:00 PM", "2:00–3:30 PM"],
+          ["DAY 1", "Batch 5 — MECH\nQ3", "", "Batch 1 — CSE(A,B,C)\nT1, T2, Q3", ""],
+          ["DAY 2", "Batch 3 — IT (A,B), Cyber\nQ1, Q2, T1", "", "Batch 2 — AIDS (A,B), CSBS\nT3, T2, Q3", "Batch 1 — CSE(A,B,C)\nQ1, Q2, T1"],
+          ["DAY 3", "", "", "Batch 4 — BME, EEE, ECE, IT OPTED\nV1, V2, Q1, T3", "Batch 2 — AIDS (A,B), CSBS\nQ1, Q2, T1"],
+          ["DAY 4", "", "Batch 4 — BME, EEE, ECE, IT OPTED\nQ1, Q2, V2, T3", "", "Batch 3 — IT (A,B), Cyber\nT3, T2, Q3"],
+          ["DAY 5", "Batch 5 — MECH\nV1", "", "", ""],
+          ["", "", "", "", ""],
+          ["", "V1", "Ms. Ooviya", "T1", "Mr. Kaushik"],
+          ["", "V2", "Ms. Induja", "T2", "Mr. Abinesh"],
+          ["", "Q1", "Ms. Suganya", "T3", "Mr. Bharani Sridharan"],
+          ["", "Q2", "Mr. Vivekanandhan", "Q3", "Mr. Subbiah"],
+        ]
+      : [
+          ["Department of Training and Placement", "", "", "", ""],
+          ["Semester - Time Table for Training", "", "", "", ""],
+          ["Academic Year: | Year/Sem :", "", "", "", ""],
+          ["Day", "8:00–9:45 AM", "10:00–11:30 AM", "12:20–2:00 PM", "2:00–3:30 PM"],
+          ["DAY 1", "", "", "", ""],
+          ["DAY 2", "", "", "", ""],
+          ["DAY 3", "", "", "", ""],
+          ["DAY 4", "", "", "", ""],
+          ["DAY 5", "", "", "", ""],
+          ["", "", "", "", ""],
+          ["", "V1", "", "T1", ""],
+          ["", "V2", "", "T2", ""],
+          ["", "Q1", "", "T3", ""],
+          ["", "Q2", "", "Q3", ""],
+        ];
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Training_Timetable");
+    XLSX.writeFile(
+      wb,
+      withSample ? "Training_Timetable_Sample_Template.xlsx" : "Training_Timetable_Blank_Template.xlsx"
+    );
+  };
+
   const handleLockTrainingSlots = async () => {
     if (trainingSlots.length === 0) return;
     setTrainingUploading(true);
@@ -3256,6 +3300,22 @@ export default function TeacherSubjectAllocation({
                   <option key={ay} value={ay}>{ay}</option>
                 ))}
               </select>
+              <button
+                type="button"
+                onClick={() => handleDownloadTrainingTemplate(false)}
+                className="premium-input"
+                style={{ padding: "0.4rem 0.75rem", fontSize: "0.8rem", fontWeight: "700", cursor: "pointer" }}
+              >
+                Download Blank Template
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDownloadTrainingTemplate(true)}
+                className="premium-input"
+                style={{ padding: "0.4rem 0.75rem", fontSize: "0.8rem", fontWeight: "700", cursor: "pointer" }}
+              >
+                Download Sample Template
+              </button>
             </div>
           </div>
 
