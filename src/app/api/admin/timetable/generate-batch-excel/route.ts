@@ -379,9 +379,19 @@ export async function POST(request: Request) {
       await prisma.timetableEntry.deleteMany({
         where: {
           classId: { in: targetClasses },
+          category: { not: 'ppt' },
         },
       });
     }
+
+    // Load any remaining existing entries (e.g. locked PPT/Training or appended slots) so we skip them
+    const existingClassEntries = await prisma.timetableEntry.findMany({
+      where: { classId: { in: targetClasses } },
+      select: { classId: true, dayOrder: true, period: true },
+    });
+    const occupiedMap = new Set<string>(
+      existingClassEntries.map((e) => `${e.classId.toUpperCase()}_${e.dayOrder}_${e.period}`)
+    );
 
     const generatedSlots: any[] = [];
     let totalAssignedPeriods = 0;
@@ -392,6 +402,11 @@ export async function POST(request: Request) {
       const grid: Record<string, Record<number, any>> = {};
       DAYS.forEach((d) => {
         grid[d] = {};
+        for (let p = 1; p <= 8; p++) {
+          if (occupiedMap.has(`${classId}_${d}_${p}`)) {
+            grid[d][p] = { _lockedExisting: true };
+          }
+        }
       });
 
       // A. Reserve standard institution periods
