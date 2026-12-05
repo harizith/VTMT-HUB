@@ -386,10 +386,10 @@ function parseMasterClassPage(
         subDistMap.get(firstToken) ||
         subDistMap.get(cleanedText.toUpperCase().replace(/[\s-]+/g, ""));
 
-      let subjectCode = matched?.code || cleanedText;
-      let subjectName = matched?.name || cleanedText;
-      let facultyName = matched?.faculty || null;
-      let category = matched?.category || (subjectName.toLowerCase().includes("lab") ? "lab1" : "sub1");
+      const subjectCode = matched?.code || cleanedText;
+      const subjectName = matched?.name || cleanedText;
+      const facultyName = matched?.faculty || null;
+      const category = matched?.category || (subjectName.toLowerCase().includes("lab") ? "lab1" : "sub1");
 
       slots.push({
         classId: finalClassId,
@@ -564,7 +564,7 @@ function parseIndividualFacultyPage(
       // Check if second line has class or room (e.g. `IV-CSE-A` or `Bay 3`)
       let detectedClass: string | null = null;
       let detectedRoom: string | null = null;
-      let primaryTokens: string[] = [];
+      const primaryTokens: string[] = [];
 
       for (const tok of lineTokens) {
         if (/^[I|V|X]+-[A-Z]+-[A-Z0-9]+$/i.test(tok)) {
@@ -585,10 +585,10 @@ function parseIndividualFacultyPage(
         subjectMap.get(normalizedKey) ||
         subjectMap.get(firstWord);
 
-      let finalSubjectName = matched?.name || primarySub;
-      let finalSubjectCode = matched?.code || primarySub;
-      let finalClassId = detectedClass || matched?.classId || dominantClassId || "II-CSE-A";
-      let finalRoom = detectedRoom || matched?.room || (finalSubjectName.toLowerCase().includes("lab") ? "CS-LAB-1" : "LH-201");
+      const finalSubjectName = matched?.name || primarySub;
+      const finalSubjectCode = matched?.code || primarySub;
+      const finalClassId = detectedClass || matched?.classId || dominantClassId || "II-CSE-A";
+      const finalRoom = detectedRoom || matched?.room || (finalSubjectName.toLowerCase().includes("lab") ? "CS-LAB-1" : "LH-201");
 
       let category = "sub1";
       if (finalSubjectName.toLowerCase().includes("lab")) category = "lab1";

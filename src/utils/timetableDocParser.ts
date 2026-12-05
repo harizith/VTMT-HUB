@@ -591,7 +591,7 @@ export async function parseTimetableDocBuffer(
             }
           }
 
-          let finalSubjectName = matchedSub?.name || cleanSubject || rawText;
+          const finalSubjectName = matchedSub?.name || cleanSubject || rawText;
           let finalClassId = "II-CSE-A";
 
           if (explicitClass) {
@@ -611,7 +611,7 @@ export async function parseTimetableDocBuffer(
             finalClassId = dominantClassId;
           }
 
-          let finalRoom =
+          const finalRoom =
             extractedRoom || (finalSubjectName.toLowerCase().includes("lab") ? "CS-LAB-1" : "LH-201");
 
           // Determine category

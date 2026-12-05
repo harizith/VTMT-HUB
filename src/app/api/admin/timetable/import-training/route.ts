@@ -25,7 +25,9 @@ interface TrainingSlotInput {
 
 export async function POST(request: Request) {
   const auth = await requireAdmin();
-  if (auth.error) return auth.error;
+  if (!auth.ok) {
+    return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+  }
 
   try {
     const body = await request.json();

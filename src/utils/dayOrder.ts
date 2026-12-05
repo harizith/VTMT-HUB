@@ -24,10 +24,10 @@ export async function getDayOrderInfo(): Promise<DayOrderInfo> {
     if (baseIndexSetting) baseIndex = parseInt(baseIndexSetting.value, 10);
     
     if (holidaysSetting) {
-      try { holidays = JSON.parse(holidaysSetting.value); } catch(e) {}
+      try { holidays = JSON.parse(holidaysSetting.value); } catch {}
     }
     if (workingWeekendsSetting) {
-      try { workingWeekends = JSON.parse(workingWeekendsSetting.value); } catch(e) {}
+      try { workingWeekends = JSON.parse(workingWeekendsSetting.value); } catch {}
     }
   } catch (e) {
     console.error("Failed to fetch day order settings", e);
@@ -65,7 +65,7 @@ export async function getDayOrderInfo(): Promise<DayOrderInfo> {
     return !isWeekend;
   };
 
-  let current = new Date(baseDate);
+  const current = new Date(baseDate);
   let weekdays = 0;
   
   // Count working days between base date and today
