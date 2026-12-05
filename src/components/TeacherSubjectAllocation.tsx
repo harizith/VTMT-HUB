@@ -198,7 +198,7 @@ export default function TeacherSubjectAllocation({
       // 1. Extract Trainer Legend (e.g., V1 -> Ms. Ooviya, T1 -> Mr. Kaushik)
       //    and Batch Legend (e.g., Batch 1 | CSE(A,B,C) | Q1, Q2, T1)
       const trainerMap: Record<string, string> = {};
-      const batchLegend: Record<string, { depts: string; trainers: string }> = {};
+      const batchLegend: Record<string, { depts: string; trainers: string; yop: string }> = {};
       for (const row of rows) {
         const first = String(row[0] ?? "").trim();
         const batchMatch = first.match(/^Batch\s*(\d+)$/i);
@@ -207,6 +207,7 @@ export default function TeacherSubjectAllocation({
           batchLegend[bKey] = {
             depts: String(row[1] ?? "").trim(),
             trainers: String(row[2] ?? "").trim(),
+            yop: String(row[3] ?? "").trim(),
           };
         }
         for (let c = 0; c < row.length - 1; c++) {
@@ -322,7 +323,9 @@ export default function TeacherSubjectAllocation({
           const resolvedList = trainerCodes.map((code) => (trainerMap[code] ? `${trainerMap[code]} (${code})` : code));
           const resolvedAll = resolvedList.join(", ") || trainerLine || "Placement & Training";
 
-          const targetClasses = expandBatchClasses(deptsSource, currentYear);
+          const legendYopMatch = (legendEntry?.yop || "").toUpperCase().match(/(20\d{2})/);
+          const batchYear = legendYopMatch ? yopToYearRoman(Number(legendYopMatch[1])) : currentYear;
+          const targetClasses = expandBatchClasses(deptsSource, batchYear);
           const pairOneToOne = targetClasses.length > 1 && resolvedList.length === targetClasses.length;
           targetClasses.forEach((cid, idx) => {
             parsed.push({
