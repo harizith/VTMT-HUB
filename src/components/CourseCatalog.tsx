@@ -84,6 +84,30 @@ export default function CourseCatalog({
   const [selectedCourse, setSelectedCourse] = useState<SubjectItem | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingCourse, setEditingCourse] = useState<SubjectItem | null>(null);
+  const [showGroupModal, setShowGroupModal] = useState(false);
+  const [groupTitle, setGroupTitle] = useState("");
+  const [selectedGroupCodes, setSelectedGroupCodes] = useState<string[]>([]);
+  const [applyToAllYearClasses, setApplyToAllYearClasses] = useState(true);
+  const [courseGroups, setCourseGroups] = useState<
+    Array<{ id: string; title: string; courseCodes: string[]; applyToAllYearClasses: boolean }>
+  >(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = localStorage.getItem("vtmt_course_groups");
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const saveCourseGroups = (
+    next: Array<{ id: string; title: string; courseCodes: string[]; applyToAllYearClasses: boolean }>
+  ) => {
+    setCourseGroups(next);
+    try {
+      localStorage.setItem("vtmt_course_groups", JSON.stringify(next));
+    } catch {}
+  };
 
   // Form Fields
   const [formData, setFormData] = useState({
@@ -409,6 +433,23 @@ export default function CourseCatalog({
               <TableIcon size={16} />
             </button>
           </div>
+
+          {/* Group Courses Button */}
+          <button
+            onClick={() => setShowGroupModal(true)}
+            style={{
+              padding: "0.55rem 1.1rem",
+              borderRadius: "8px",
+              border: "1px solid var(--border-subtle)",
+              backgroundColor: "var(--bg-input)",
+              color: "var(--text-main)",
+              fontSize: "0.85rem",
+              fontWeight: "700",
+              cursor: "pointer",
+            }}
+          >
+            Group Courses ({courseGroups.length})
+          </button>
 
           {/* Add Course Button */}
           <button
@@ -1680,6 +1721,149 @@ export default function CourseCatalog({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {showGroupModal && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(0,0,0,0.65)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1000,
+            padding: "1rem",
+          }}
+        >
+          <div
+            className="premium-card"
+            style={{
+              width: "100%",
+              maxWidth: "560px",
+              maxHeight: "85vh",
+              overflowY: "auto",
+              padding: "1.5rem",
+              display: "flex",
+              flexDirection: "column",
+              gap: "1rem",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: "800" }}>Group Courses</h3>
+              <button
+                type="button"
+                onClick={() => setShowGroupModal(false)}
+                style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: "1.1rem" }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <input
+              type="text"
+              placeholder="Group Title (e.g. PE-III, Open Elective)"
+              value={groupTitle}
+              onChange={(e) => setGroupTitle(e.target.value)}
+              className="premium-input"
+              style={{ width: "100%", padding: "0.55rem 0.75rem", fontSize: "0.85rem" }}
+            />
+
+            <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.82rem", fontWeight: "600", cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={applyToAllYearClasses}
+                onChange={(e) => setApplyToAllYearClasses(e.target.checked)}
+              />
+              Apply to all classes in this year
+            </label>
+
+            <div style={{ maxHeight: "220px", overflowY: "auto", border: "1px solid var(--border-subtle)", borderRadius: "8px", padding: "0.5rem" }}>
+              {courses.map((c) => (
+                <label
+                  key={c.code}
+                  style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.35rem 0.4rem", fontSize: "0.8rem", cursor: "pointer" }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedGroupCodes.includes(c.code)}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedGroupCodes((prev) => [...prev, c.code]);
+                      } else {
+                        setSelectedGroupCodes((prev) => prev.filter((x) => x !== c.code));
+                      }
+                    }}
+                  />
+                  <span style={{ fontWeight: "700" }}>{c.code}</span>
+                  <span style={{ color: "var(--text-muted)" }}>{c.name}</span>
+                </label>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!groupTitle.trim() || selectedGroupCodes.length === 0) return;
+                saveCourseGroups([
+                  ...courseGroups,
+                  {
+                    id: `${Date.now()}`,
+                    title: groupTitle.trim(),
+                    courseCodes: selectedGroupCodes,
+                    applyToAllYearClasses,
+                  },
+                ]);
+                setGroupTitle("");
+                setSelectedGroupCodes([]);
+              }}
+              style={{
+                padding: "0.6rem 1rem",
+                borderRadius: "8px",
+                border: "none",
+                backgroundColor: "var(--royal-blue)",
+                color: "#ffffff",
+                fontWeight: "700",
+                cursor: "pointer",
+              }}
+            >
+              Save Course Group
+            </button>
+
+            {courseGroups.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", marginTop: "0.5rem" }}>
+                <div style={{ fontSize: "0.8rem", fontWeight: "700", color: "var(--text-muted)" }}>Saved Groups</div>
+                {courseGroups.map((g) => (
+                  <div
+                    key={g.id}
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      padding: "0.5rem 0.75rem",
+                      borderRadius: "8px",
+                      backgroundColor: "var(--bg-input)",
+                      fontSize: "0.8rem",
+                    }}
+                  >
+                    <div>
+                      <strong>{g.title}</strong> ({g.courseCodes.join(", ")}) •{" "}
+                      <span style={{ color: "var(--sky-blue)" }}>
+                        {g.applyToAllYearClasses ? "All Year Classes" : "Selected Class Only"}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => saveCourseGroups(courseGroups.filter((x) => x.id !== g.id))}
+                      style={{ background: "none", border: "none", color: "#ef4444", cursor: "pointer", fontWeight: "700" }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
