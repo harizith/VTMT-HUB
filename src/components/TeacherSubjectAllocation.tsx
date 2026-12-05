@@ -174,7 +174,170 @@ export default function TeacherSubjectAllocation({
   });
 
   // Mode Switcher: Mode 1 (Interactive Faculty Select) vs Mode 2 (Overall Faculty Excel Input)
-  const [generationMode, setGenerationMode] = useState<"mode1_select" | "mode2_excel">("mode1_select");
+  const [generationMode, setGenerationMode] = useState<"mode1_select" | "mode2_excel" | "mode3_training">("mode1_select");
+  const [trainingSlots, setTrainingSlots] = useState<Array<{
+    classId: string;
+    dayOrder: string;
+    periods: number[];
+    trainers: string;
+    batchLabel: string;
+  }>>([]);
+  const [trainingUploading, setTrainingUploading] = useState(false);
+  const [trainingError, setTrainingError] = useState<string | null>(null);
+  const [trainingSuccess, setTrainingSuccess] = useState<string | null>(null);
+
+  const handleTrainingExcelFile = async (file: File) => {
+    setTrainingError(null);
+    setTrainingSuccess(null);
+    try {
+      const buffer = await file.arrayBuffer();
+      const wb = XLSX.read(buffer, { type: "array" });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+
+      // 1. Extract Trainer Legend (e.g., V1 -> Ms. Ooviya, T1 -> Mr. Kaushik)
+      const trainerMap: Record<string, string> = {};
+      for (const row of rows) {
+        for (let c = 0; c < row.length - 1; c++) {
+          const code = String(row[c] ?? "").trim().toUpperCase();
+          const name = String(row[c + 1] ?? "").trim();
+          if (/^[VQT]\d+$/i.test(code) && name && !/^[VQT]\d+$/i.test(name) && !/^\d+$/.test(name)) {
+            trainerMap[code] = name;
+          }
+        }
+      }
+
+      // 2. Parse schedule blocks
+      const parsed: Array<{
+        classId: string;
+        dayOrder: string;
+        periods: number[];
+        trainers: string;
+        batchLabel: string;
+      }> = [];
+
+      const dayMap: Record<string, string> = {
+        MONDAY: "I", "DAY 1": "I", DAY1: "I",
+        TUESDAY: "II", "DAY 2": "II", DAY2: "II",
+        WEDNESDAY: "III", "DAY 3": "III", DAY3: "III",
+        THURSDAY: "IV", "DAY 4": "IV", DAY4: "IV",
+        FRIDAY: "V", "DAY 5": "V", DAY5: "V",
+      };
+
+      const expandBatchClasses = (batchText: string, defaultYear: string): string[] => {
+        const classes = new Set<string>();
+        const upper = batchText.toUpperCase();
+        let year = defaultYear;
+        if (upper.includes("2028")) year = "III";
+        else if (upper.includes("2029")) year = "II";
+
+        // Match CSE(A,B,C) or CSEA, CSEB, CSEC
+        if (upper.includes("CSEA") || upper.includes("CSE (A") || upper.includes("CSE(A")) {
+          ["A", "B", "C"].forEach((s) => {
+            if (upper.includes(`CSE${s}`) || upper.includes(s)) classes.add(`${year}-CSE-${s}`);
+          });
+          if (classes.size === 0) ["A", "B", "C"].forEach((s) => classes.add(`${year}-CSE-${s}`));
+        }
+        if (upper.includes("IT A") || upper.includes("IT (A")) classes.add(`${year}-IT-A`);
+        if (upper.includes("IT B") || upper.includes("IT (A,B")) classes.add(`${year}-IT-B`);
+        if (upper.includes("CYBER")) classes.add(`${year}-CYBER-A`);
+        if (upper.includes("AIDSA") || upper.includes("AIDS (A")) classes.add(`${year}-AIDS-A`);
+        if (upper.includes("AIDSB") || upper.includes("AIDS (A,B")) classes.add(`${year}-AIDS-B`);
+        if (upper.includes("CSBS")) classes.add(`${year}-CSBS-A`);
+        if (upper.includes("MECH")) classes.add(`${year}-MECH-A`);
+        if (upper.includes("BME")) classes.add(`${year}-BME-A`);
+        if (upper.includes("EEE")) classes.add(`${year}-EEE-A`);
+        if (upper.includes("ECE")) classes.add(`${year}-ECE-A`);
+
+        return Array.from(classes);
+      };
+
+      let currentYear = "III";
+      let colPeriods: Record<number, number[]> = {};
+
+      for (const row of rows) {
+        const rowStr = row.map((c) => String(c ?? "")).join(" ").toUpperCase();
+        if (rowStr.includes("2028 YOP") || rowStr.includes("III/VI")) currentYear = "III";
+        else if (rowStr.includes("2029 YOP") || rowStr.includes("II/IV")) currentYear = "II";
+
+        // Detect time header row
+        const hasTime = row.some((c) => /8:00|10:00|12:20|2:00/.test(String(c ?? "")));
+        if (hasTime) {
+          colPeriods = {};
+          row.forEach((c, idx) => {
+            const s = String(c ?? "");
+            if (s.includes("8:00")) colPeriods[idx] = [1, 2];
+            else if (s.includes("10:00")) colPeriods[idx] = [3, 4];
+            else if (s.includes("12:20")) colPeriods[idx] = [5, 6];
+            else if (s.includes("2:00")) colPeriods[idx] = [7, 8];
+          });
+          continue;
+        }
+
+        const firstCell = String(row[0] ?? "").trim().toUpperCase();
+        const dayOrder = dayMap[firstCell];
+        if (!dayOrder) continue;
+
+        for (const [colIdxStr, periods] of Object.entries(colPeriods)) {
+          const colIdx = Number(colIdxStr);
+          const cellVal = String(row[colIdx] ?? "").trim();
+          if (!cellVal) continue;
+
+          const lines = cellVal.split(/[\r\n]+/).map((l) => l.trim()).filter(Boolean);
+          const batchLine = lines[0] || cellVal;
+          const trainerLine = lines.slice(1).join(", ");
+          const trainerCodes = trainerLine.split(/[,\s]+/).map((t) => t.trim().toUpperCase()).filter((t) => /^[VQT]\d+$/.test(t));
+          const resolvedTrainers = trainerCodes.map((code) => trainerMap[code] ? `${trainerMap[code]} (${code})` : code).join(", ") || trainerLine || "Placement & Training";
+
+          const targetClasses = expandBatchClasses(cellVal, currentYear);
+          for (const cid of targetClasses) {
+            parsed.push({
+              classId: cid,
+              dayOrder,
+              periods,
+              trainers: resolvedTrainers,
+              batchLabel: batchLine,
+            });
+          }
+        }
+      }
+
+      if (parsed.length === 0) {
+        setTrainingError("Could not detect any Training schedule slots in this file.");
+      } else {
+        setTrainingSlots(parsed);
+      }
+    } catch (err: any) {
+      setTrainingError(err.message || "Failed to parse Training Excel file.");
+    }
+  };
+
+  const handleLockTrainingSlots = async () => {
+    if (trainingSlots.length === 0) return;
+    setTrainingUploading(true);
+    setTrainingError(null);
+    setTrainingSuccess(null);
+    try {
+      const res = await fetch("/api/admin/timetable/import-training", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slots: trainingSlots,
+          academicYear: selectedCourseYear,
+          semType: selectedSemType,
+        }),
+      }).then((r) => r.json());
+      if (res.success) {
+        setTrainingSuccess(res.message || "Training slots locked successfully.");
+      } else {
+        setTrainingError(res.error || "Failed to lock training slots.");
+      }
+    } catch (err: any) {
+      setTrainingError(err.message || "Network error while locking training slots.");
+    } finally {
+      setTrainingUploading(false);
+    }
+  };
 
   // Mode 2 State
   const [excelFile, setExcelFile] = useState<File | null>(null);
@@ -1190,6 +1353,35 @@ export default function TeacherSubjectAllocation({
             <div style={{ fontWeight: "800", fontSize: "1.05rem" }}>2. Upload Excel Mode</div>
             <div style={{ fontSize: "0.8rem", opacity: 0.9, fontWeight: "500" }}>
               Upload official workload spreadsheet (.xlsx) & auto-schedule all classes
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setGenerationMode("mode3_training")}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "0.85rem",
+            padding: "1rem 1.5rem",
+            borderRadius: "10px",
+            border: generationMode === "mode3_training" ? "2px solid #8b5cf6" : "1px solid var(--border-subtle)",
+            backgroundColor: generationMode === "mode3_training" ? "#7c3aed" : "var(--bg-input)",
+            color: generationMode === "mode3_training" ? "#ffffff" : "var(--text-main)",
+            fontWeight: "700",
+            fontSize: "1rem",
+            cursor: "pointer",
+            transition: "all 0.2s ease",
+            boxShadow: generationMode === "mode3_training" ? "0 4px 14px rgba(139, 92, 246, 0.3)" : "none",
+          }}
+        >
+          <Sparkles size={22} color={generationMode === "mode3_training" ? "#ffffff" : "#8b5cf6"} />
+          <div style={{ textAlign: "left" }}>
+            <div style={{ fontWeight: "800", fontSize: "1.05rem" }}>3. Upload Training / PPT Mode</div>
+            <div style={{ fontSize: "0.8rem", opacity: 0.9, fontWeight: "500" }}>
+              Upload Placement & Training timetable directly & lock PPT periods
             </div>
           </div>
         </button>
@@ -3027,6 +3219,114 @@ export default function TeacherSubjectAllocation({
                     </tbody>
                   </table>
                 </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {generationMode === "mode3_training" && (
+        <div className="premium-card" style={{ padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: "800", color: "var(--text-primary)" }}>
+                Upload Placement & Training (PPT) Timetable
+              </h3>
+              <p style={{ margin: "0.25rem 0 0", fontSize: "0.82rem", color: "var(--text-muted)" }}>
+                Upload the Training Excel directly. YOP, time blocks, batch classes, and trainer legend codes (V1, T1, Q1, etc.) are mapped automatically.
+              </p>
+            </div>
+            <div style={{ display: "flex", gap: "0.5rem" }}>
+              <select
+                value={selectedSemType}
+                onChange={(e) => setSelectedSemType(e.target.value as "ODD" | "EVEN")}
+                className="premium-input"
+                style={{ padding: "0.4rem 0.6rem", fontSize: "0.85rem", fontWeight: "700" }}
+              >
+                <option value="ODD">Odd Sem</option>
+                <option value="EVEN">Even Sem</option>
+              </select>
+              <select
+                value={selectedCourseYear}
+                onChange={(e) => setSelectedCourseYear(e.target.value)}
+                className="premium-input"
+                style={{ padding: "0.4rem 0.6rem", fontSize: "0.85rem", fontWeight: "700" }}
+              >
+                {Array.from(new Set(["2026-2027", "2027-2028", ...dbAcademicYears])).sort().map((ay) => (
+                  <option key={ay} value={ay}>{ay}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <input
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) handleTrainingExcelFile(f);
+            }}
+            className="premium-input"
+            style={{ padding: "0.75rem", cursor: "pointer" }}
+          />
+
+          {trainingError && (
+            <div style={{ padding: "0.75rem 1rem", borderRadius: "8px", backgroundColor: "rgba(239, 68, 68, 0.12)", color: "#ef4444", fontSize: "0.85rem", fontWeight: "600" }}>
+              {trainingError}
+            </div>
+          )}
+
+          {trainingSuccess && (
+            <div style={{ padding: "0.75rem 1rem", borderRadius: "8px", backgroundColor: "rgba(16, 185, 129, 0.12)", color: "#10b981", fontSize: "0.85rem", fontWeight: "600" }}>
+              {trainingSuccess}
+            </div>
+          )}
+
+          {trainingSlots.length > 0 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontSize: "0.85rem", fontWeight: "700", color: "var(--text-primary)" }}>
+                  Extracted Training Slots: {trainingSlots.length}
+                </span>
+                <button
+                  type="button"
+                  disabled={trainingUploading}
+                  onClick={handleLockTrainingSlots}
+                  style={{
+                    padding: "0.6rem 1.25rem",
+                    borderRadius: "8px",
+                    border: "none",
+                    backgroundColor: "#7c3aed",
+                    color: "#ffffff",
+                    fontWeight: "700",
+                    cursor: trainingUploading ? "not-allowed" : "pointer",
+                  }}
+                >
+                  {trainingUploading ? "Locking..." : "Lock Training Slots in Timetable"}
+                </button>
+              </div>
+
+              <div style={{ overflowX: "auto", maxHeight: "420px", overflowY: "auto", border: "1px solid var(--border-subtle)", borderRadius: "8px" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
+                  <thead>
+                    <tr style={{ backgroundColor: "var(--bg-input)", textAlign: "left" }}>
+                      <th style={{ padding: "0.6rem 0.85rem" }}>Class</th>
+                      <th style={{ padding: "0.6rem 0.85rem" }}>Day Order</th>
+                      <th style={{ padding: "0.6rem 0.85rem" }}>Periods</th>
+                      <th style={{ padding: "0.6rem 0.85rem" }}>Trainers</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {trainingSlots.map((slot, idx) => (
+                      <tr key={idx} style={{ borderTop: "1px solid var(--border-subtle)" }}>
+                        <td style={{ padding: "0.55rem 0.85rem", fontWeight: "700", color: "var(--sky-blue)" }}>{slot.classId}</td>
+                        <td style={{ padding: "0.55rem 0.85rem" }}>Day {slot.dayOrder}</td>
+                        <td style={{ padding: "0.55rem 0.85rem" }}>Periods {slot.periods.join(" & ")}</td>
+                        <td style={{ padding: "0.55rem 0.85rem", color: "var(--text-muted)" }}>{slot.trainers}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
