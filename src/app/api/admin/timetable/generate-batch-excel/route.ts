@@ -390,7 +390,7 @@ export async function POST(request: Request) {
       select: { classId: true, dayOrder: true, period: true },
     });
     const occupiedMap = new Set<string>(
-      existingClassEntries.map((e) => `${e.classId.toUpperCase()}_${e.dayOrder}_${e.period}`)
+      existingClassEntries.map((e) => `${(e.classId || '').toUpperCase()}_${e.dayOrder}_${e.period}`)
     );
 
     const generatedSlots: any[] = [];
