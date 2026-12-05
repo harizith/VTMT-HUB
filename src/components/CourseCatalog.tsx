@@ -88,15 +88,28 @@ export default function CourseCatalog({
   const [groupTitle, setGroupTitle] = useState("");
   const [selectedGroupCodes, setSelectedGroupCodes] = useState<string[]>([]);
   const [applyToAllYearClasses, setApplyToAllYearClasses] = useState(true);
+  const DEFAULT_COURSE_GROUPS = [
+    { id: "pe-1", title: "PE-I (Sem V)", courseCodes: ["191CS531", "191CS532", "191CS533", "191CS534", "191CS535", "191CS536"], applyToAllYearClasses: true },
+    { id: "pe-2", title: "PE-II (Sem V)", courseCodes: ["191CS537", "191CS538", "191CS539", "191CS5310", "191CS5311", "191CS5312"], applyToAllYearClasses: true },
+    { id: "pe-3", title: "PE-III (Sem VI)", courseCodes: ["191CS631", "191CS632", "191CS633", "191CS634", "191CS635", "191CS636"], applyToAllYearClasses: true },
+    { id: "pe-4", title: "PE-IV (Sem VII)", courseCodes: ["191CS731", "191CS732", "191CS733", "191CS734", "191CS735", "191CS736", "191CS737"], applyToAllYearClasses: true },
+    { id: "pe-5", title: "PE-V (Sem VII)", courseCodes: ["191CS738", "191CS739", "191CS740", "191CS741", "191CS742", "191CS743", "191HS701"], applyToAllYearClasses: true },
+    { id: "pe-6", title: "PE-VI (Sem VIII)", courseCodes: ["191HS801", "191CS831", "191CS832", "191CS833", "191CS834", "191CS835", "191CS836"], applyToAllYearClasses: true },
+  ];
+
   const [courseGroups, setCourseGroups] = useState<
     Array<{ id: string; title: string; courseCodes: string[]; applyToAllYearClasses: boolean }>
   >(() => {
-    if (typeof window === "undefined") return [];
+    if (typeof window === "undefined") return DEFAULT_COURSE_GROUPS;
     try {
       const raw = localStorage.getItem("vtmt_course_groups");
-      return raw ? JSON.parse(raw) : [];
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+      return DEFAULT_COURSE_GROUPS;
     } catch {
-      return [];
+      return DEFAULT_COURSE_GROUPS;
     }
   });
 
