@@ -1468,6 +1468,8 @@ export default function TeacherSubjectAllocation({
         </button>
       </div>
 
+      {generationMode !== "mode3_training" && (
+      <>
       {/* Top Banner & Control Deck */}
       <div
         className="premium-card"
@@ -1563,7 +1565,10 @@ export default function TeacherSubjectAllocation({
         </div>
 
         {/* Mode 1: Class Selection Strip */}
-        {generationMode === "mode1_select" && (
+        </>
+      )}
+
+      {generationMode === "mode1_select" && (
           <div
             style={{
               display: "grid",
@@ -2077,6 +2082,9 @@ export default function TeacherSubjectAllocation({
       </div>
 
       {/* Mode 1: Interactive Faculty Select Mode Content */}
+      </>
+      )}
+
       {generationMode === "mode1_select" && (
         <>
           {/* Notifications / Alerts */}
