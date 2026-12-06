@@ -1468,12 +1468,11 @@ export default function TeacherSubjectAllocation({
         </button>
       </div>
 
-      {generationMode !== "mode3_training" && (
-      <>
       {/* Top Banner & Control Deck */}
       <div
         className="premium-card"
         style={{
+          display: generationMode === "mode3_training" ? "none" : undefined,
           background: "linear-gradient(135deg, rgba(30, 64, 175, 0.25) 0%, rgba(14, 165, 233, 0.15) 100%)",
           border: "1px solid rgba(56, 189, 248, 0.3)",
           padding: "1.75rem",
@@ -1565,9 +1564,6 @@ export default function TeacherSubjectAllocation({
         </div>
 
         {/* Mode 1: Class Selection Strip */}
-        </>
-      )}
-
       {generationMode === "mode1_select" && (
           <div
             style={{
