@@ -1907,18 +1907,9 @@ export default function AdminPage() {
                       <div style={{ flex: 1, minWidth: "120px" }}>
                         <label style={{ display: "block", fontSize: "0.75rem", color: "var(--text-muted)", marginBottom: "0.3rem" }}>Year</label>
                         <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className="premium-input" style={{ width: "100%" }}>
-                          {dbYears.length > 0 ? (
-                            dbYears.map((y) => (
-                              <option key={y} value={y}>Year {y}</option>
-                            ))
-                          ) : (
-                            <>
-                              <option value="I">Year I</option>
-                              <option value="II">Year II</option>
-                              <option value="III">Year III</option>
-                              <option value="IV">Year IV</option>
-                            </>
-                          )}
+                          {Array.from(new Set(["I", "II", "III", "IV", ...dbYears])).map((y) => (
+                            <option key={y} value={y}>Year {y}</option>
+                          ))}
                         </select>
                       </div>
 
