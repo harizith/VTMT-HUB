@@ -1376,6 +1376,10 @@ export default function TeacherSubjectAllocation({
           academicYear: selectedCourseYear,
           semType: selectedSemType,
           classRooms,
+          sportsConfig,
+          libraryConfig,
+          electiveConfig,
+          pptConfig,
         }),
       }).then((r) => r.json());
 

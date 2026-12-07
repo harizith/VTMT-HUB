@@ -80,6 +80,10 @@ export async function POST(request: Request) {
     let classRooms: Record<string, string> = {};
     let academicYear = '2026-2027';
     let bodySemType: 'ODD' | 'EVEN' | undefined;
+    let sportsConfig: any = null;
+    let libraryConfig: any = null;
+    let electiveConfig: any = null;
+    let pptConfig: any = null;
 
     if (contentType.includes('application/json')) {
       const body = await request.json();
@@ -87,6 +91,10 @@ export async function POST(request: Request) {
       if (body.writeStrategy === 'append') writeStrategy = 'append';
       if (body.academicYear) academicYear = body.academicYear;
       if (body.semType === 'ODD' || body.semType === 'EVEN') bodySemType = body.semType;
+      sportsConfig = body.sportsConfig || null;
+      libraryConfig = body.libraryConfig || null;
+      electiveConfig = body.electiveConfig || null;
+      pptConfig = body.pptConfig || null;
       if (body.classRooms && typeof body.classRooms === 'object') {
         classRooms = body.classRooms;
       }
@@ -413,29 +421,69 @@ export async function POST(request: Request) {
         }
       });
 
-      // A. Reserve standard institution periods
-      grid['V'][7] = {
-        subjectCode: 'SPORTS',
-        subjectName: 'Physical Education / Sports',
-        facultyName: 'Physical Director',
-        roomNo: 'Grounds',
-        category: 'sports',
-      };
-      grid['V'][8] = {
-        subjectCode: 'SPORTS',
-        subjectName: 'Physical Education / Sports',
-        facultyName: 'Physical Director',
-        roomNo: 'Grounds',
-        category: 'sports',
-      };
+      // A. Reserve Priority Slots from UI config (Sports, Library, Electives, PPT)
+      if (!sportsConfig || sportsConfig.enabled !== false) {
+        const sDay = sportsConfig?.dayOrder || 'V';
+        const [sp1, sp2] = sportsConfig?.periods?.length === 2 ? sportsConfig.periods : [7, 8];
+        for (const sp of [sp1, sp2]) {
+          if (!grid[sDay][sp]) {
+            grid[sDay][sp] = {
+              subjectCode: 'SPORTS',
+              subjectName: 'Physical Education / Sports',
+              facultyName: sportsConfig?.facultyName || 'Physical Director',
+              roomNo: sportsConfig?.roomNo || 'Grounds',
+              category: 'sports',
+            };
+          }
+        }
+      }
 
-      grid['III'][8] = {
-        subjectCode: 'LIB',
-        subjectName: 'Library & Digital Knowledge Resource',
-        facultyName: 'Librarian',
-        roomNo: 'Central Library',
-        category: 'library',
-      };
+      if (!libraryConfig || libraryConfig.enabled !== false) {
+        const lDay = libraryConfig?.dayOrder || 'III';
+        const lPeriod = libraryConfig?.period || 8;
+        if (!grid[lDay][lPeriod]) {
+          grid[lDay][lPeriod] = {
+            subjectCode: 'LIB',
+            subjectName: 'Library & Digital Knowledge Resource',
+            facultyName: 'Librarian',
+            roomNo: libraryConfig?.roomNo || 'Central Library',
+            category: 'library',
+          };
+        }
+      }
+
+      if (electiveConfig?.enabled === true) {
+        const eDay = electiveConfig.dayOrder || 'IV';
+        const [ep1, ep2] = electiveConfig.periods?.length === 2 ? electiveConfig.periods : [5, 6];
+        const eFac = [electiveConfig.faculty1, electiveConfig.faculty2, electiveConfig.faculty3].filter(Boolean).join(', ') || electiveConfig.facultyName || 'Elective Coordinator';
+        for (const ep of [ep1, ep2]) {
+          if (!grid[eDay][ep]) {
+            grid[eDay][ep] = {
+              subjectCode: electiveConfig.code || 'EP-OPEN',
+              subjectName: electiveConfig.name || 'Professional / Open Elective',
+              facultyName: eFac,
+              roomNo: electiveConfig.roomNo || 'AUDITORIUM',
+              category: 'elective',
+            };
+          }
+        }
+      }
+
+      if (pptConfig?.enabled === true) {
+        const pDay = pptConfig.dayOrder || 'IV';
+        const [pp1, pp2] = pptConfig.periods?.length === 2 ? pptConfig.periods : [5, 6];
+        for (const pp of [pp1, pp2]) {
+          if (!grid[pDay][pp]) {
+            grid[pDay][pp] = {
+              subjectCode: 'PPT-01',
+              subjectName: 'PPT (Training)',
+              facultyName: pptConfig.facultyName || 'Placement & Training',
+              roomNo: pptConfig.roomNo || 'SEMINAR-HALL',
+              category: 'ppt',
+            };
+          }
+        }
+      }
 
       // B. Place Labs First (2 continuous periods, evenly distributed: floor(N/5) + 1 on N%5 day orders)
       const labs = classAllocations.filter((a) => a.isLab);
@@ -461,7 +509,8 @@ export async function POST(request: Request) {
           const lab = labs[labIdx++];
           const isGrouped = /^(PE|VERTICAL)/i.test(lab.subjectCode || '');
           let placed = false;
-          for (const [p1, p2] of twoPeriodPairs) {
+          const shuffledPairs = [...twoPeriodPairs].sort(() => Math.random() - 0.5);
+          for (const [p1, p2] of shuffledPairs) {
             if (
               !grid[d][p1] &&
               !grid[d][p2] &&
