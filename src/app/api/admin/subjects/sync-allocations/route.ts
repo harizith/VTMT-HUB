@@ -11,41 +11,37 @@ export async function POST() {
   }
 
   try {
-    const entries = await prisma.timetableEntry.findMany({
-      select: { subjectCode: true, vmsNo: true },
+    const users = await prisma.user.findMany({
+      where: { vmNo: { not: null } },
+      select: { vmNo: true },
     });
-
-    const activePairs = new Set(
-      entries
-        .filter((e) => e.subjectCode && e.vmsNo)
-        .map((e) => `${e.subjectCode.trim().toUpperCase()}::${e.vmsNo!.trim().toUpperCase()}`)
+    const validVmNos = new Set(
+      users.map((u) => (u.vmNo || '').trim().toUpperCase()).filter(Boolean)
     );
 
-    const subjects = await prisma.subject.findMany({
-      where: {
-        OR: [{ vmNo: { not: null } }, { facultyName: { not: null } }],
-      },
-      select: { id: true, code: true, vmNo: true },
+    const entries = await prisma.timetableEntry.findMany({
+      where: { vmsNo: { not: null } },
+      select: { id: true, vmsNo: true, category: true },
     });
 
-    const staleIds = subjects
-      .filter((s) => {
-        if (!s.vmNo) return true;
-        return !activePairs.has(`${s.code.trim().toUpperCase()}::${s.vmNo.trim().toUpperCase()}`);
+    const staleIds = entries
+      .filter((e) => {
+        if (!e.vmsNo || e.category === 'sports' || e.category === 'ppt') return false;
+        const parts = e.vmsNo.split(/[/|]+/).map((s) => s.trim().toUpperCase()).filter(Boolean);
+        return parts.length > 0 && parts.every((p) => !validVmNos.has(p));
       })
-      .map((s) => s.id);
+      .map((e) => e.id);
 
     if (staleIds.length > 0) {
-      await prisma.subject.updateMany({
+      await prisma.timetableEntry.deleteMany({
         where: { id: { in: staleIds } },
-        data: { vmNo: null, facultyName: null },
       });
     }
 
     return NextResponse.json({
       success: true,
       clearedCount: staleIds.length,
-      message: `Cleared ${staleIds.length} stale subject allocation(s) not present in the main timetable.`,
+      message: `Cleared ${staleIds.length} stale timetable allocation(s) whose vmNo is not in the staff directory.`,
     });
   } catch (err: any) {
     console.error('Error syncing subject allocations:', err);

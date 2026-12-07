@@ -78,11 +78,15 @@ export async function POST(request: Request) {
     let allocations: ExtractedAllocationRow[] = [];
     let writeStrategy: 'replace' | 'append' = 'replace';
     let classRooms: Record<string, string> = {};
+    let academicYear = '2026-2027';
+    let bodySemType: 'ODD' | 'EVEN' | undefined;
 
     if (contentType.includes('application/json')) {
       const body = await request.json();
       allocations = body.allocations || [];
       if (body.writeStrategy === 'append') writeStrategy = 'append';
+      if (body.academicYear) academicYear = body.academicYear;
+      if (body.semType === 'ODD' || body.semType === 'EVEN') bodySemType = body.semType;
       if (body.classRooms && typeof body.classRooms === 'object') {
         classRooms = body.classRooms;
       }
@@ -433,40 +437,60 @@ export async function POST(request: Request) {
         category: 'library',
       };
 
-      // B. Place Labs First
+      // B. Place Labs First (2 continuous periods, evenly distributed: floor(N/5) + 1 on N%5 day orders)
       const labs = classAllocations.filter((a) => a.isLab);
-      const labBlocks = [
-        { day: 'I', start: 6, end: 8 },
-        { day: 'II', start: 6, end: 8 },
-        { day: 'III', start: 5, end: 7 },
-        { day: 'IV', start: 6, end: 8 },
-      ];
+      const teacherWeeklyCount: Record<string, number> = {};
+      const getTeacherCount = (name: string) => teacherWeeklyCount[name.toLowerCase().trim()] || 0;
+      const incTeacherCount = (name: string, n = 1) => {
+        const k = name.toLowerCase().trim();
+        teacherWeeklyCount[k] = (teacherWeeklyCount[k] || 0) + n;
+      };
 
-      labs.forEach((lab, idx) => {
-        const block = labBlocks[idx % labBlocks.length];
-        if (block) {
-          const canFit = Array.from(
-            { length: block.end - block.start + 1 },
-            (_, i) => block.start + i
-          ).every((p) => !grid[block.day][p] && isTeacherAvailable(lab.facultyName, block.day, p));
+      const baseLabsPerDay = Math.floor(labs.length / 5);
+      const extraLabDays = labs.length % 5;
+      const dayLabTargets: Record<string, number> = {};
+      DAYS.forEach((d, i) => {
+        dayLabTargets[d] = baseLabsPerDay + (i < extraLabDays ? 1 : 0);
+      });
 
-          if (canFit) {
-            for (let p = block.start; p <= block.end; p++) {
-              grid[block.day][p] = {
-                subjectCode: lab.subjectCode,
-                subjectName: lab.subjectName,
-                facultyName: lab.facultyName,
-                roomNo: lab.roomNo || 'CS-LAB-1',
-                vmsNo: lab.vmsNo || resolveVmsString(lab.facultyName),
-                semType: lab.semType || (lab.semester ? (lab.semester % 2 !== 0 ? 'ODD' : 'EVEN') : 'ODD'),
-                category: 'lab',
-              };
-              markBusy(lab.facultyName, block.day, p, classId);
-              totalAssignedPeriods++;
+      const twoPeriodPairs: [number, number][] = [[1, 2], [3, 4], [5, 6], [7, 8]];
+      let labIdx = 0;
+      for (const d of DAYS) {
+        let placedOnDay = 0;
+        while (placedOnDay < dayLabTargets[d] && labIdx < labs.length) {
+          const lab = labs[labIdx++];
+          const isGrouped = /^(PE|VERTICAL)/i.test(lab.subjectCode || '');
+          let placed = false;
+          for (const [p1, p2] of twoPeriodPairs) {
+            if (
+              !grid[d][p1] &&
+              !grid[d][p2] &&
+              (isGrouped ||
+                (isTeacherAvailable(lab.facultyName, d, p1) &&
+                  isTeacherAvailable(lab.facultyName, d, p2) &&
+                  getTeacherCount(lab.facultyName) + 2 <= 14))
+            ) {
+              for (const p of [p1, p2]) {
+                grid[d][p] = {
+                  subjectCode: lab.subjectCode,
+                  subjectName: lab.subjectName,
+                  facultyName: lab.facultyName,
+                  roomNo: lab.roomNo || 'CS-LAB-1',
+                  vmsNo: lab.vmsNo || resolveVmsString(lab.facultyName),
+                  semType: lab.semType || (lab.semester ? (lab.semester % 2 !== 0 ? 'ODD' : 'EVEN') : 'ODD'),
+                  category: 'lab',
+                };
+                if (!isGrouped) markBusy(lab.facultyName, d, p, classId);
+                totalAssignedPeriods++;
+              }
+              if (!isGrouped) incTeacherCount(lab.facultyName, 2);
+              placed = true;
+              break;
             }
           }
+          if (placed) placedOnDay++;
         }
-      });
+      }
 
       // C. Place Theory Subjects Across Remaining Slots
       const theories = classAllocations.filter((a) => !a.isLab);
@@ -519,9 +543,11 @@ export async function POST(request: Request) {
       for (const day of DAYS) {
         for (const period of PERIODS) {
           const slot = grid[day][period];
-          if (slot) {
+          if (slot && !slot._lockedExisting) {
             generatedSlots.push({
               classId,
+              academicYear,
+              semType: bodySemType || slot.semType || dominantSemType,
               dayOrder: day,
               period,
               timeRange: DEFAULT_TIMINGS[period] || '08:05 - 08:55',
@@ -539,6 +565,30 @@ export async function POST(request: Request) {
     }
 
     // 5. Batch insert generated slots into database
+    // Synchronize PE-* and VERTICAL * slots across all sections of the same year-dept
+    const peSlots = generatedSlots.filter((s) => /^(PE|VERTICAL)/i.test(s.subjectCode || ''));
+    for (const pe of peSlots) {
+      const prefix = pe.classId.replace(/-[A-D]$/, '');
+      const siblingClasses = targetClasses.filter((c) => c.startsWith(`${prefix}-`) && c !== pe.classId);
+      for (const sib of siblingClasses) {
+        const alreadyHas = generatedSlots.some(
+          (s) => s.classId === sib && s.dayOrder === pe.dayOrder && s.period === pe.period && /^(PE|VERTICAL)/i.test(s.subjectCode || '')
+        );
+        if (!alreadyHas) {
+          // Remove any non-locked slot at (sib, dayOrder, period) and place the synchronized PE/Vertical slot
+          const idx = generatedSlots.findIndex(
+            (s) => s.classId === sib && s.dayOrder === pe.dayOrder && s.period === pe.period && s.category !== 'sports' && s.category !== 'ppt'
+          );
+          if (idx !== -1) generatedSlots.splice(idx, 1);
+          generatedSlots.push({
+            ...pe,
+            classId: sib,
+            roomNo: classRooms[sib] || pe.roomNo,
+          });
+        }
+      }
+    }
+
     await prisma.timetableEntry.createMany({
       data: generatedSlots,
       skipDuplicates: true,

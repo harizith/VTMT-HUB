@@ -96,6 +96,7 @@ model Subject {
   name           String     // e.g. Computer Networks
   credits        Int        @default(3)
   semester       Int        @default(5)
+  groupName      String?    // e.g. PE-I, PE-III, VERTICAL 3, or null
   departmentCode String     @default("CSE")
   department     Department @relation(fields: [departmentCode], references: [code], onDelete: Cascade)
   createdAt      DateTime   @default(now())

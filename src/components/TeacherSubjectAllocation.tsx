@@ -1012,22 +1012,36 @@ export default function TeacherSubjectAllocation({
     setExcelSuccessResult(null);
 
     const fileName = (f.name || "").toLowerCase();
-    const isSpreadsheet = fileName.endsWith(".xlsx") || fileName.endsWith(".xls") || fileName.endsWith(".csv");
+    const isSpreadsheet = fileName.endsWith(".xlsx") || fileName.endsWith(".xls") || fileName.endsWith(".csv") || fileName.endsWith(".pdf");
     if (!isSpreadsheet) {
-      setExcelParsingError("Please upload a valid Microsoft Excel file (.xlsx, .xls) or CSV file (.csv).");
+      setExcelParsingError("Please upload a valid Excel (.xlsx, .xls), CSV (.csv), or PDF (.pdf) file.");
       setExcelExtractedData([]);
       setExcelTargetClasses([]);
       return;
     }
 
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
       try {
-        const data = new Uint8Array(e.target?.result as ArrayBuffer);
-        const workbook = XLSX.read(data, { type: "array" });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
-        const rawAoa: any[][] = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+        let rawAoa: any[][] = [];
+        if (f.name.toLowerCase().endsWith(".pdf")) {
+          const fd = new FormData();
+          fd.append("file", f);
+          const pdfRes = await fetch("/api/admin/timetable/parse-allocation-pdf", {
+            method: "POST",
+            body: fd,
+          }).then((r) => r.json());
+          if (!pdfRes.success) {
+            throw new Error(pdfRes.error || "Failed to parse PDF.");
+          }
+          rawAoa = pdfRes.rows || [];
+        } else {
+          const data = new Uint8Array(e.target?.result as ArrayBuffer);
+          const workbook = XLSX.read(data, { type: "array" });
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+          rawAoa = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+        }
 
         // Find header row (looks for "Faculty Name", "MTS", "Subcode", "CSE A", "Sec A", "Sem", "Semester", etc.)
         let headerRowIndex = -1;
@@ -1064,7 +1078,7 @@ export default function TeacherSubjectAllocation({
         const deptCol = findCol("dept", "department", "branch");
         const semCol = findCol("sem", "semester");
         const subCodeCol = findCol("subcode", "subject code", "sub code", "code");
-        const subNameCol = findCol("subject", "subject name", "sub name", "course name", "name");
+        const subNameCol = findCol("subject name", "sub name", "course name", "subject", "name");
         const secACol = findCol("cse a", "sec a", "section a", "seca");
         const secBCol = findCol("cse b", "sec b", "section b", "secb");
         const secCCol = findCol("cse c", "sec c", "section c", "secc");
@@ -1247,6 +1261,25 @@ export default function TeacherSubjectAllocation({
               }
             });
           }
+          // Merge PE-* / VERTICAL * sub-rows with the same (targetClass, subjectCode) into 1 grouped entry
+          const groupedExtracted: any[] = [];
+          const groupIndexMap = new Map<string, number>();
+          for (const item of extracted) {
+            if (/^(PE|VERTICAL)/i.test(item.subjectCode)) {
+              const gKey = `${item.targetClass}::${item.subjectCode.toUpperCase()}`;
+              if (groupIndexMap.has(gKey)) {
+                const existing = groupedExtracted[groupIndexMap.get(gKey)!];
+                existing.subjectName = `${existing.subjectName} | ${item.subjectName}`;
+                existing.facultyName = `${existing.facultyName} | ${item.facultyName}`;
+                existing.vmsNo = [existing.vmsNo, item.vmsNo].filter(Boolean).join(" | ");
+                continue;
+              }
+              groupIndexMap.set(gKey, groupedExtracted.length);
+            }
+            groupedExtracted.push(item);
+          }
+          extracted.length = 0;
+          extracted.push(...groupedExtracted);
         } else {
           // Fallback to Vel Tech Workload Format: Faculty Name | MTS | Theory | Practical | Class
           for (let r = headerRowIndex + 1; r < rawAoa.length; r++) {
@@ -1563,8 +1596,8 @@ export default function TeacherSubjectAllocation({
           </div>
         </div>
 
-        {/* Mode 1: Class Selection Strip */}
-      {generationMode === "mode1_select" && (
+        {/* Mode 1 & Mode 2: Class Selection Strip */}
+      {(generationMode === "mode1_select" || generationMode === "mode2_excel") && (
           <div
             style={{
               display: "grid",
@@ -1596,23 +1629,25 @@ export default function TeacherSubjectAllocation({
               </select>
             </div>
 
-            <div>
-              <label style={{ display: "block", fontSize: "0.75rem", fontWeight: "600", color: "var(--text-muted)", marginBottom: "0.35rem" }}>
-                <GraduationCap size={13} style={{ display: "inline", verticalAlign: "middle", marginRight: "4px" }} />
-                ACADEMIC YEAR
-              </label>
-              <select
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(e.target.value)}
-                className="premium-input"
-                style={{ width: "100%", fontSize: "0.85rem" }}
-              >
-                <option value="I">Year I (Sem 1-2)</option>
-                <option value="II">Year II (Sem 3-4)</option>
-                <option value="III">Year III (Sem 5-6)</option>
-                <option value="IV">Year IV (Sem 7-8)</option>
-              </select>
-            </div>
+            {generationMode === "mode1_select" && (
+              <div>
+                <label style={{ display: "block", fontSize: "0.75rem", fontWeight: "600", color: "var(--text-muted)", marginBottom: "0.35rem" }}>
+                  <GraduationCap size={13} style={{ display: "inline", verticalAlign: "middle", marginRight: "4px" }} />
+                  ACADEMIC YEAR
+                </label>
+                <select
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(e.target.value)}
+                  className="premium-input"
+                  style={{ width: "100%", fontSize: "0.85rem" }}
+                >
+                  <option value="I">Year I (Sem 1-2)</option>
+                  <option value="II">Year II (Sem 3-4)</option>
+                  <option value="III">Year III (Sem 5-6)</option>
+                  <option value="IV">Year IV (Sem 7-8)</option>
+                </select>
+              </div>
+            )}
 
             <div>
               <label style={{ display: "block", fontSize: "0.75rem", fontWeight: "600", color: "var(--text-muted)", marginBottom: "0.35rem" }}>
@@ -1642,6 +1677,8 @@ export default function TeacherSubjectAllocation({
               </div>
             </div>
 
+            {generationMode === "mode1_select" && (
+              <>
             <div>
               <label style={{ display: "block", fontSize: "0.75rem", fontWeight: "600", color: "var(--text-muted)", marginBottom: "0.35rem" }}>
                 <Users size={13} style={{ display: "inline", verticalAlign: "middle", marginRight: "4px" }} />
@@ -1680,6 +1717,8 @@ export default function TeacherSubjectAllocation({
                 </span>
               </div>
             </div>
+              </>
+            )}
           </div>
         )}
 
@@ -1967,7 +2006,7 @@ export default function TeacherSubjectAllocation({
       <div
         className="premium-card"
         style={{
-          display: "flex",
+          display: generationMode === "mode3_training" ? "none" : "flex",
           justifyContent: "space-between",
           alignItems: "center",
           flexWrap: "wrap",
@@ -2078,9 +2117,6 @@ export default function TeacherSubjectAllocation({
       </div>
 
       {/* Mode 1: Interactive Faculty Select Mode Content */}
-      </>
-      )}
-
       {generationMode === "mode1_select" && (
         <>
           {/* Notifications / Alerts */}
@@ -2900,7 +2936,7 @@ export default function TeacherSubjectAllocation({
             <input
               id="allocation-excel-input"
               type="file"
-              accept=".xlsx,.xls,.csv"
+              accept=".xlsx,.xls,.csv,.pdf"
               style={{ display: "none" }}
               onChange={(e) => {
                 if (e.target.files && e.target.files[0]) {
@@ -3026,7 +3062,7 @@ export default function TeacherSubjectAllocation({
                   Class Room No (Extracted Classes from Excel)
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: "0.65rem" }}>
-                  {Array.from(new Set(excelExtractedData.map((r) => r.classId))).sort().map((cid) => (
+                  {Array.from(new Set(excelExtractedData.map((r) => r.targetClass || r.classId).filter(Boolean))).sort().map((cid) => (
                     <div key={cid} style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
                       <span style={{ fontSize: "0.72rem", fontWeight: "600", color: "var(--text-muted)" }}>{cid}</span>
                       <input
@@ -3228,81 +3264,85 @@ export default function TeacherSubjectAllocation({
                   </h4>
                 </div>
 
-                <div style={{ overflowX: "auto", maxHeight: "400px" }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: "0.85rem" }}>
-                    <thead>
-                      <tr style={{ backgroundColor: "rgba(15, 23, 42, 0.5)", borderBottom: "1px solid var(--border-subtle)" }}>
-                        <th style={{ padding: "0.6rem 0.85rem", color: "var(--text-muted)" }}>FACULTY</th>
-                        <th style={{ padding: "0.6rem 0.85rem", color: "var(--text-muted)" }}>MTS</th>
-                        <th style={{ padding: "0.6rem 0.85rem", color: "var(--text-muted)" }}>SUBJECT CODE</th>
-                        <th style={{ padding: "0.6rem 0.85rem", color: "var(--text-muted)" }}>SUBJECT NAME</th>
-                        <th style={{ padding: "0.6rem 0.85rem", color: "var(--text-muted)" }}>CLASS</th>
-                        <th style={{ padding: "0.6rem 0.85rem", color: "var(--text-muted)" }}>PERIODS/WK</th>
-                        <th style={{ padding: "0.6rem 0.85rem", color: "var(--text-muted)" }}>TYPE</th>
-                        <th style={{ padding: "0.6rem 0.85rem", color: "var(--text-muted)" }}>ROOM</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {excelExtractedData.map((row) => (
-                        <tr key={row.key} style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.05)" }}>
-                          <td style={{ padding: "0.55rem 0.85rem", fontWeight: "600", color: "var(--text-main)" }}>
-                            {row.facultyName}
-                          </td>
-                          <td style={{ padding: "0.55rem 0.85rem", color: "var(--text-muted)", fontFamily: "monospace" }}>
-                            {!row.needsManualMts && row.vmsNo ? (
-                              row.vmsNo
-                            ) : (
-                              <input
-                                type="text"
-                                placeholder="Enter MTS No"
-                                value={row.vmsNo || ""}
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  setExcelExtractedData((prev) =>
-                                    prev.map((item) =>
-                                      item.facultyName === row.facultyName || item.key === row.key
-                                        ? { ...item, vmsNo: val, needsManualMts: true }
-                                        : item
-                                    )
-                                  );
-                                }}
-                                className="premium-input"
-                                style={{
-                                  width: "110px",
-                                  padding: "0.2rem 0.45rem",
-                                  fontSize: "0.78rem",
-                                  border: "1px solid rgba(245, 158, 11, 0.5)",
-                                  backgroundColor: "rgba(245, 158, 11, 0.08)",
-                                }}
-                              />
-                            )}
-                          </td>
-                          <td style={{ padding: "0.55rem 0.85rem", color: "var(--sky-blue)", fontWeight: "700", fontFamily: "monospace" }}>
-                            {row.subjectCode}
-                          </td>
-                          <td style={{ padding: "0.55rem 0.85rem", color: "var(--text-main)" }}>
-                            {row.subjectName}
-                          </td>
-                          <td style={{ padding: "0.55rem 0.85rem" }}>
-                            <span style={{ padding: "0.15rem 0.5rem", borderRadius: "4px", backgroundColor: "rgba(56, 189, 248, 0.12)", color: "var(--sky-blue)", fontWeight: "700", fontSize: "0.78rem" }}>
-                              {row.targetClass}
-                            </span>
-                          </td>
-                          <td style={{ padding: "0.55rem 0.85rem", color: "var(--text-main)" }}>
-                            {row.periodsPerWeek}
-                          </td>
-                          <td style={{ padding: "0.55rem 0.85rem" }}>
-                            <span style={{ padding: "0.15rem 0.5rem", borderRadius: "4px", backgroundColor: row.isLab ? "rgba(168, 85, 247, 0.15)" : "rgba(16, 185, 129, 0.15)", color: row.isLab ? "#c084fc" : "#10b981", fontWeight: "700", fontSize: "0.75rem" }}>
-                              {row.isLab ? "LAB" : "THEORY"}
-                            </span>
-                          </td>
-                          <td style={{ padding: "0.55rem 0.85rem", color: "var(--text-muted)" }}>
-                            {row.roomNo}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                  {Array.from(new Set(excelExtractedData.map((r) => r.targetClass))).sort().map((cid) => {
+                    const classRows = excelExtractedData.filter((r) => r.targetClass === cid);
+                    return (
+                      <div key={cid} style={{ border: "1px solid var(--border-subtle)", borderRadius: "10px", overflow: "hidden", flexShrink: 0 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0.6rem 0.9rem", backgroundColor: "rgba(56, 189, 248, 0.1)", borderBottom: "1px solid var(--border-subtle)" }}>
+                          <span style={{ fontWeight: "800", fontSize: "0.9rem", color: "var(--sky-blue)" }}>
+                            {cid} ({classRows.length} subjects)
+                          </span>
+                          <input
+                            type="text"
+                            placeholder="Room No (e.g. LH-201)"
+                            value={classRooms[cid] || ""}
+                            onChange={(e) => setClassRooms((prev) => ({ ...prev, [cid]: e.target.value }))}
+                            className="premium-input"
+                            style={{ width: "160px", fontSize: "0.75rem", padding: "0.25rem 0.5rem" }}
+                          />
+                        </div>
+                        <div style={{ overflowX: "auto" }}>
+                          <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: "0.82rem" }}>
+                            <thead>
+                              <tr style={{ backgroundColor: "rgba(15, 23, 42, 0.35)", borderBottom: "1px solid var(--border-subtle)" }}>
+                                <th style={{ padding: "0.5rem 0.75rem", color: "var(--text-muted)" }}>SUBCODE</th>
+                                <th style={{ padding: "0.5rem 0.75rem", color: "var(--text-muted)" }}>SUBJECT</th>
+                                <th style={{ padding: "0.5rem 0.75rem", color: "var(--text-muted)" }}>TEACHERS</th>
+                                <th style={{ padding: "0.5rem 0.75rem", color: "var(--text-muted)" }}>MTS</th>
+                                <th style={{ padding: "0.5rem 0.75rem", color: "var(--text-muted)" }}>PERIODS/WK</th>
+                                <th style={{ padding: "0.5rem 0.75rem", color: "var(--text-muted)" }}>TYPE</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {classRows.map((row) => (
+                                <tr key={row.key} style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.05)" }}>
+                                  <td style={{ padding: "0.5rem 0.75rem", color: "var(--sky-blue)", fontWeight: "700", fontFamily: "monospace" }}>{row.subjectCode || "—"}</td>
+                                  <td style={{ padding: "0.5rem 0.75rem", color: "var(--text-main)" }}>{row.subjectName}</td>
+                                  <td style={{ padding: "0.5rem 0.75rem", fontWeight: "600", color: "var(--text-main)" }}>{row.facultyName}</td>
+                                  <td style={{ padding: "0.5rem 0.75rem", color: "var(--text-muted)", fontFamily: "monospace" }}>
+                                    {!row.needsManualMts && row.vmsNo ? (
+                                      row.vmsNo
+                                    ) : (
+                                      <input
+                                        type="text"
+                                        placeholder="Enter MTS No"
+                                        value={row.vmsNo || ""}
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          setExcelExtractedData((prev) =>
+                                            prev.map((item) =>
+                                              item.facultyName === row.facultyName || item.key === row.key
+                                                ? { ...item, vmsNo: val, needsManualMts: true }
+                                                : item
+                                            )
+                                          );
+                                        }}
+                                        className="premium-input"
+                                        style={{
+                                          width: "110px",
+                                          padding: "0.2rem 0.45rem",
+                                          fontSize: "0.78rem",
+                                          border: "1px solid rgba(245, 158, 11, 0.5)",
+                                          backgroundColor: "rgba(245, 158, 11, 0.08)",
+                                        }}
+                                      />
+                                    )}
+                                  </td>
+                                  <td style={{ padding: "0.5rem 0.75rem", color: "var(--text-main)" }}>{row.periodsPerWeek}</td>
+                                  <td style={{ padding: "0.5rem 0.75rem" }}>
+                                    <span style={{ padding: "0.15rem 0.45rem", borderRadius: "4px", backgroundColor: row.isLab ? "rgba(168, 85, 247, 0.15)" : "rgba(16, 185, 129, 0.15)", color: row.isLab ? "#c084fc" : "#10b981", fontWeight: "700", fontSize: "0.72rem" }}>
+                                      {row.isLab ? "LAB" : "THEORY"}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
